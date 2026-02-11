@@ -1,22 +1,22 @@
-# 🏰 Azath
+# Azath
 
 > *Named after the Azath Houses from Malazan Book of the Fallen - ancient structures that trap and contain dangerous powers.*
 
 **Azath** is a lightweight, blazing-fast CLI tool that protects your secrets from leaking into git. It deeply scans for API keys, tokens, passwords, and credentials before they ever leave your machine.
 
-## ✨ Features
+## Features
 
-- 🔍 **100+ Detection Patterns** - AI keys, cloud credentials, database URLs, private keys
-- 🧠 **Semantic Detection** - Finds hardcoded passwords by variable names
-- 📁 **Config File Parsing** - Deep scans JSON, YAML, TOML, .env, XML, INI
-- 🐳 **Infrastructure Secrets** - Docker, Kubernetes, Terraform, CloudFormation
-- ⚡ **Blazing Fast** - Concurrent scanning, scanned 5 files in 8ms
-- 🎯 **Low False Positives** - Smart filtering of examples and placeholders
-- 🔢 **Entropy Detection** - Catches high-randomness strings
-- 🪝 **Git Integration** - Automatic pre-commit hooks
-- 📊 **Severity Categories** - Organized output by risk level
+- **100+ Detection Patterns** - AI keys, cloud credentials, database URLs, private keys
+- **Semantic Detection** - Finds hardcoded passwords by variable names
+- **Config File Parsing** - Deep scans JSON, YAML, TOML, .env, XML, INI
+- **Infrastructure Secrets** - Docker, Kubernetes, Terraform, CloudFormation
+- **Blazing Fast** - Concurrent scanning, scanned 5 files in 8ms
+- **Low False Positives** - Smart filtering of examples and placeholders
+- **Entropy Detection** - Catches high-randomness strings
+- **Git Integration** - Automatic pre-commit hooks
+- **Severity Categories** - Organized output by risk level
 
-## 🚀 Installation
+## Installation
 
 ```bash
 # Coming soon: One-line install
@@ -26,7 +26,7 @@ curl -sSL https://azath.sh/install.sh | sh
 go install github.com/azathsh/azath/cmd/azath@latest
 ```
 
-## 📖 Usage
+## Usage
 
 ### Initialize git hooks
 ```bash
@@ -52,7 +52,7 @@ azath check config.json           # Single file
 azath check ./secrets             # Directory
 ```
 
-## 🔍 What It Detects
+## What It Detects
 
 | Category | Examples |
 |----------|----------|
@@ -67,33 +67,33 @@ azath check ./secrets             # Directory
 | **Files** | .pem, .key, .env, credentials.json |
 | **Semantic** | Variables named `password`, `secret`, `api_key` |
 
-## 📊 Sample Output
+## Sample Output
 
 ```
-🔍 Deep scanning: ./myproject
+Deep scanning: ./myproject
 ────────────────────────────────────────────────────────────
 
-🚨 Secrets Detected:
+Secrets Detected:
 
-📄 config/database.yml
+config/database.yml
 ────────────────────────────────────────────────────────────
   Password Assignment      pass...123!:11
   PostgreSQL Connection    post...yapp:6
 
-📄 .env.production
+.env.production
 ────────────────────────────────────────────────────────────
   Sensitive File           .env.production
   Stripe API Key           sk_l...wxyz:8
   GitHub Token             ghp_...7890:11
 
 ════════════════════════════════════════════════════════════
-📊 Summary: 5 finding(s) in 2 file(s)
+Summary: 5 finding(s) in 2 file(s)
    Categories: Credentials(2), API Keys(2), Files(1)
 
-⏱️  Scan completed in 8ms
+Scan completed in 8ms
 ```
 
-## ⚙️ Configuration
+## Configuration
 
 Create a `.azath.yml` in your repository root:
 
@@ -115,7 +115,7 @@ allowlist:
   - "sk-example-key-for-documentation"
 ```
 
-## 🛡️ Why Azath?
+## Why Azath?
 
 Leaked secrets are a massive security risk:
 - **GitHub scans** find thousands of exposed API keys daily
@@ -124,7 +124,7 @@ Leaked secrets are a massive security risk:
 
 Azath is your last line of defense before secrets leave your machine.
 
-## 📜 License
+## License
 
 MIT License - see [LICENSE](LICENSE) for details.
 
