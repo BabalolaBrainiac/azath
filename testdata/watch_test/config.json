@@ -1,0 +1,7 @@
+{
+    "openai_key": "sk-proj-EXAMPLE-KEY-12345678901234567890",
+    "database": {
+        "connection": "postgres://admin:superSecret@db.prod.company.com:5432/mydb"
+    },
+    "stripe_key": "sk_live_EXAMPLE_KEY_1234567890"
+}

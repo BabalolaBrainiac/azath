@@ -1,0 +1,62 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Go build artifacts
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+azath
+/dist
+
+# Test files
+*_test.go
+testdata/
+coverage.out
+coverage.html
+
+# Documentation
+*.md
+!README.md
+LICENSE
+CHANGELOG.md
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# CI/CD
+.github/
+.goreleaser.yml
+.travis.yml
+.gitlab-ci.yml
+
+# Distribution files (these are built separately)
+scripts/install.sh
+homebrew-azath/
+scoop/
+npm/
+
+# Node.js (for npm wrapper)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Temporary files
+*.tmp
+*.log
+*.pid
+*.seed
+*.pid.lock
+
+# OS files
+Thumbs.db
+.DS_Store

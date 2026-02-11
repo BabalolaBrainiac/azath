@@ -1,0 +1,165 @@
+# GitLab CI/CD Integration for Azat\h
+# 
+# Usage:
+#   include:
+#     - remote: 'https://raw.githubusercontent.com/azathsh/azath/main/.gitlab/azath.yml'
+#   
+#   stages:
+#     - security
+#   
+#   azath-scan:
+#     extends: .azath-scan
+#     variables:
+#       AZATH_FAIL_ON_SECRETS: "true"
+
+.azath-scan:
+  stage: security
+  image: azathsh/azath:latest
+  variables:
+    AZATH_SCAN_PATH: "."
+    AZATH_FAIL_ON_SECRETS: "true"
+    AZATH_SEVERITY_THRESHOLD: "medium"
+    AZATH_OUTPUT_FORMAT: "sarif"
+    AZATH_OUTPUT_FILE: "azath-results.sarif"
+    AZATH_API_TOKEN: ""  # Set via CI/CD variables for PRO features
+    AZATH_UPLOAD_TO_CLOUD: "false"
+    AZATH_PROJECT_ID: ""
+    GIT_DEPTH: "0"  # Full git history for better scanning
+  script:
+    - |
+      echo "🏰 Azat\h Secret Scanner"
+      echo "════════════════════════════════════════════════════════════"
+      echo ""
+      echo "📦 Scanner: $(azath version)"
+      echo "📁 Scan path: ${AZATH_SCAN_PATH}"
+      echo "🎯 Severity threshold: ${AZATH_SEVERITY_THRESHOLD}"
+      echo ""
+      
+      # Build arguments
+      SCAN_ARGS=""
+      
+      if [ -n "${AZATH_IGNORE_PATTERNS}" ]; then
+        SCAN_ARGS="${SCAN_ARGS} --ignore ${AZATH_IGNORE_PATTERNS}"
+      fi
+      
+      if [ "${AZATH_OUTPUT_FORMAT}" != "default" ]; then
+        SCAN_ARGS="${SCAN_ARGS} --format ${AZATH_OUTPUT_FORMAT}"
+      fi
+      
+      # Authenticate if token provided
+      if [ -n "${AZATH_API_TOKEN}" ]; then
+        echo "🔐 Authenticating with Azat\h Cloud..."
+        azath login --token "${AZATH_API_TOKEN}" || true
+      fi
+      
+      # Run scan
+      echo "🔍 Scanning for secrets..."
+      echo ""
+      
+      set +e
+      azath scan-all "${AZATH_SCAN_PATH}" ${SCAN_ARGS} --strict > "${AZATH_OUTPUT_FILE}" 2>&1
+      EXIT_CODE=$?
+      set -e
+      
+      # Display results
+      if [ "${AZATH_OUTPUT_FORMAT}" = "default" ]; then
+        cat "${AZATH_OUTPUT_FILE}"
+      fi
+      
+      # Upload to cloud if requested
+      if [ "${AZATH_UPLOAD_TO_CLOUD}" = "true" ] && [ -n "${AZATH_API_TOKEN}" ] && [ -n "${AZATH_PROJECT_ID}" ]; then
+        echo ""
+        echo "☁️  Uploading to Azat\h Cloud..."
+        azath push --project "${AZATH_PROJECT_ID}" --file "${AZATH_OUTPUT_FILE}" || true
+      fi
+      
+      # Handle exit code
+      if [ ${EXIT_CODE} -ne 0 ]; then
+        if [ "${AZATH_FAIL_ON_SECRETS}" = "true" ]; then
+          echo ""
+          echo "❌ Secrets detected! Failing pipeline."
+          exit 1
+        else
+          echo ""
+          echo "⚠️  Secrets detected but AZATH_FAIL_ON_SECRETS is false."
+          exit 0
+        fi
+      fi
+      
+      echo ""
+      echo "✅ No secrets detected!"
+  artifacts:
+    when: always
+    reports:
+      sast: "${AZATH_OUTPUT_FILE}"
+    paths:
+      - "${AZATH_OUTPUT_FILE}"
+    expire_in: 30 days
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$AZATH_SCAN_ON_ALL_BRANCHES == "true"'
+  tags:
+    - docker
+
+# Alternative: Lightweight scan using Alpine image
+.azath-scan-alpine:
+  extends: .azath-scan
+  image:
+    name: azathsh/azath:alpine
+    entrypoint: ["/bin/sh", "-c"]
+  tags:
+    - alpine
+
+# Scan only changed files in merge requests
+.azath-scan-changed:
+  extends: .azath-scan
+  variables:
+    AZATH_SCAN_PATH: "."
+  script:
+    - |
+      echo "🏰 Azat\h Secret Scanner (Changed Files Only)"
+      echo "════════════════════════════════════════════════════════════"
+      echo ""
+      
+      # Get changed files
+      if [ -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA" ]; then
+        echo "Scanning files changed in merge request..."
+        CHANGED_FILES=$(git diff --name-only "$CI_MERGE_REQUEST_DIFF_BASE_SHA" "$CI_COMMIT_SHA" | grep -v "^$" || true)
+      else
+        echo "Scanning files changed in last commit..."
+        CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD | grep -v "^$" || true)
+      fi
+      
+      if [ -z "$CHANGED_FILES" ]; then
+        echo "No changed files to scan."
+        exit 0
+      fi
+      
+      echo "Changed files:"
+      echo "$CHANGED_FILES"
+      echo ""
+      
+      # Scan each changed file
+      FOUND_SECRETS=0
+      for file in $CHANGED_FILES; do
+        if [ -f "$file" ]; then
+          echo "Scanning: $file"
+          if ! azath check "$file" --format default; then
+            FOUND_SECRETS=1
+          fi
+        fi
+      done
+      
+      if [ $FOUND_SECRETS -ne 0 ]; then
+        if [ "${AZATH_FAIL_ON_SECRETS}" = "true" ]; then
+          echo ""
+          echo "❌ Secrets detected in changed files!"
+          exit 1
+        fi
+      fi
+      
+      echo ""
+      echo "✅ No secrets detected in changed files!"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'

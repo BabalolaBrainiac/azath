@@ -1,0 +1,19 @@
+{
+    "database": {
+        "host": "prod-db.internal.company.com",
+        "user": "admin",
+        "password": "SuperSecretP@ssw0rd123!",
+        "connection_string": "postgres://admin:SuperSecretP@ssw0rd123@prod-db:5432/myapp"
+    },
+    "api_keys": {
+        "stripe_secret": "sk_live_EXAMPLE_KEY_1234567890",
+        "openai_key": "sk-proj-EXAMPLE-KEY-12345678901234567890",
+        "sendgrid": "SG.abcdefghijklmnopqrs.abcdefghijklmnopqrstuvwxyz1234567890abc"
+    },
+    "oauth": {
+        "client_id": "my-app-client-id",
+        "client_secret": "verySecretClientSecretValue1234567890"
+    },
+    "jwt_secret": "myJwtSigningSecretKeyThatIsVeryLongAndSecure",
+    "internal_api_url": "https://admin:password123@api.internal.company.com/v1"
+}

@@ -1,0 +1,59 @@
+# Azath Docker Compose Configuration
+# 
+# Usage:
+#   docker-compose up --rm azath scan-all /code
+#   docker-compose run --rm azath scan-all /code
+
+version: '3.8'
+
+services:
+  azath:
+    image: azathsh/azath:latest
+    container_name: azath
+    volumes:
+      # Mount current directory as /code for scanning
+      - .:/code:ro
+      # Optional: Mount custom config
+      - ./.azath.yaml:/home/nonroot/.azath.yaml:ro
+    working_dir: /code
+    # Run as non-root for security
+    user: nonroot:nonroot
+    # Read-only filesystem
+    read_only: true
+    # Security options
+    security_opt:
+      - no-new-privileges:true
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 128M
+    # Default command (can be overridden)
+    command: ["scan-all", "/code"]
+
+  # Development build
+  azath-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: azath-dev
+    volumes:
+      - .:/code:ro
+    working_dir: /code
+    command: ["--help"]
+
+  # Watch mode example
+  azath-watch:
+    image: azathsh/azath:latest
+    container_name: azath-watch
+    volumes:
+      - .:/code
+    working_dir: /code
+    command: ["watch", "/code"]
+    # Keep container running for watch mode
+    stdin_open: true
+    tty: true

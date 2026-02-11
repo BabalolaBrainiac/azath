@@ -1,0 +1,55 @@
+{
+    "version": "0.3.0",
+    "description": "🏰 Azath - Protect your secrets from leaking into git",
+    "homepage": "https://azath.sh",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/azathsh/azath/releases/download/v0.3.0/azath_0.3.0_windows_amd64.zip",
+            "hash": "PLACEHOLDER_WINDOWS_AMD64_SHA256",
+            "extract_dir": "azath_0.3.0_windows_amd64"
+        },
+        "arm64": {
+            "url": "https://github.com/azathsh/azath/releases/download/v0.3.0/azath_0.3.0_windows_arm64.zip",
+            "hash": "PLACEHOLDER_WINDOWS_ARM64_SHA256",
+            "extract_dir": "azath_0.3.0_windows_arm64"
+        }
+    },
+    "bin": "azath.exe",
+    "checkver": {
+        "github": "https://github.com/azathsh/azath"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/azathsh/azath/releases/download/v$version/azath_$version_windows_amd64.zip",
+                "extract_dir": "azath_$version_windows_amd64"
+            },
+            "arm64": {
+                "url": "https://github.com/azathsh/azath/releases/download/v$version/azath_$version_windows_arm64.zip",
+                "extract_dir": "azath_$version_windows_arm64"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/checksums.txt"
+        }
+    },
+    "notes": [
+        "🏰 Azath has been installed!",
+        "",
+        "To get started:",
+        "  azath init          # Install git hooks in your repo",
+        "  azath scan-all .    # Scan for existing secrets",
+        "",
+        "For more information: https://azath.sh/docs"
+    ],
+    "suggest": {
+        "Git": ["git"]
+    },
+    "persist": [
+        "config"
+    ],
+    "post_install": [
+        "Write-Host 'Azath installed successfully! Run `azath --help` to get started.' -ForegroundColor Green"
+    ]
+}

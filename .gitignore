@@ -1,0 +1,37 @@
+# Binaries
+azath
+azath.exe
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test binary
+*.test
+
+# Output of go coverage tool
+*.out
+
+# Dependency directories
+vendor/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build output
+dist/
+
+# Test data (keep in repo but don't scan in CI)
+# testdata/
+
+# Secrets (Root only)
+/.env
+/.env.*
+!.env.example

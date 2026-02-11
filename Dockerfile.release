@@ -1,0 +1,23 @@
+# Release Dockerfile for GoReleaser
+# This Dockerfile is used by GoReleaser to build multi-arch images
+
+FROM gcr.io/distroless/static:nonroot
+
+# Labels (will be overridden by GoReleaser)
+LABEL org.opencontainers.image.title="Azath"
+LABEL org.opencontainers.image.description="Protect your secrets from leaking into git"
+LABEL org.opencontainers.image.source="https://github.com/azathsh/azath"
+LABEL org.opencontainers.image.licenses="MIT"
+
+# Copy binary (GoReleaser places it in the context)
+COPY azath /usr/local/bin/azath
+
+# Use non-root user
+USER nonroot:nonroot
+
+# Set working directory
+WORKDIR /code
+
+# Entry point
+ENTRYPOINT ["azath"]
+CMD ["--help"]

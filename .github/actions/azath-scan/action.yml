@@ -1,0 +1,82 @@
+name: 'Azat\h Secret Scanner'
+description: 'Scan your repository for secrets, API keys, and credentials'
+author: 'Azat\h Security'
+branding:
+  icon: 'shield'
+  color: 'purple'
+
+inputs:
+  scan-path:
+    description: 'Path to scan (default: repository root)'
+    required: false
+    default: '.'
+  
+  fail-on-secrets:
+    description: 'Fail the workflow if secrets are detected'
+    required: false
+    default: 'true'
+  
+  severity-threshold:
+    description: 'Minimum severity to report (low, medium, high, critical)'
+    required: false
+    default: 'medium'
+  
+  output-format:
+    description: 'Output format (default, json, sarif, csv)'
+    required: false
+    default: 'sarif'
+  
+  output-file:
+    description: 'Output file path (for SARIF uploads to GitHub Security tab)'
+    required: false
+    default: 'azath-results.sarif'
+  
+  ignore-patterns:
+    description: 'Comma-separated list of patterns to ignore'
+    required: false
+    default: ''
+  
+  config-file:
+    description: 'Path to .azath.yml configuration file'
+    required: false
+    default: ''
+  
+  api-token:
+    description: 'Azat\h Cloud API token (for PRO/Enterprise features)'
+    required: false
+    default: ''
+  
+  upload-to-cloud:
+    description: 'Upload findings to Azat\h Cloud dashboard'
+    required: false
+    default: 'false'
+  
+  project-id:
+    description: 'Azat\h Cloud project ID (required for cloud sync)'
+    required: false
+    default: ''
+
+outputs:
+  secrets-found:
+    description: 'Number of secrets found'
+  
+  scan-status:
+    description: 'Scan status (passed/failed)'
+  
+  report-url:
+    description: 'URL to detailed report (when using cloud sync)'
+
+runs:
+  using: 'docker'
+  image: 'Dockerfile'
+  args:
+    - ${{ inputs.scan-path }}
+    - ${{ inputs.fail-on-secrets }}
+    - ${{ inputs.severity-threshold }}
+    - ${{ inputs.output-format }}
+    - ${{ inputs.output-file }}
+    - ${{ inputs.ignore-patterns }}
+    - ${{ inputs.config-file }}
+    - ${{ inputs.api-token }}
+    - ${{ inputs.upload-to-cloud }}
+    - ${{ inputs.project-id }}

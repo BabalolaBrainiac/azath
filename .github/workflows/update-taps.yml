@@ -1,0 +1,222 @@
+# Update Package Manager Taps
+# This workflow updates Homebrew tap and Scoop bucket manually or on release
+
+name: Update Taps
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to update taps to (e.g., 0.3.0)'
+        required: true
+      dry_run:
+        description: 'Dry run (do not push changes)'
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["Release"]
+    types:
+      - completed
+
+jobs:
+  # Extract version from release
+  get-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Get version from release
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+          else
+            # Extract from release tag
+            VERSION=${{ github.event.workflow_run.head_branch }}
+            VERSION=${VERSION#v}  # Remove 'v' prefix
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+          fi
+
+  # Update Homebrew tap
+  update-homebrew:
+    needs: get-version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Homebrew tap
+        uses: actions/checkout@v4
+        with:
+          repository: azathsh/homebrew-tap
+          token: ${{ secrets.TAP_GITHUB_TOKEN }}
+          path: homebrew-tap
+
+      - name: Update formula
+        run: |
+          VERSION="${{ needs.get-version.outputs.version }}"
+          echo "Updating Homebrew formula to v$VERSION"
+          
+          # Download checksums
+          curl -sL "https://github.com/azathsh/azath/releases/download/v${VERSION}/checksums.txt" -o /tmp/checksums.txt
+          
+          # Function to get SHA256
+          get_sha256() {
+            local file=$1
+            grep "$file" /tmp/checksums.txt | awk '{print $1}'
+          }
+          
+          # Update formula file
+          FORMULA="homebrew-tap/Formula/azath.rb"
+          
+          # Update version
+          sed -i "s/version \"[0-9.]*\"/version \"${VERSION}\"/" "$FORMULA"
+          
+          # Update URLs
+          sed -i "s|/v[0-9.]*/|/v${VERSION}/|g" "$FORMULA"
+          
+          # Update SHA256 values
+          DARWIN_AMD64=$(get_sha256 "azath_${VERSION}_darwin_amd64.tar.gz")
+          DARWIN_ARM64=$(get_sha256 "azath_${VERSION}_darwin_arm64.tar.gz")
+          LINUX_AMD64=$(get_sha256 "azath_${VERSION}_linux_amd64.tar.gz")
+          LINUX_ARM64=$(get_sha256 "azath_${VERSION}_linux_arm64.tar.gz")
+          
+          sed -i "s/PLACEHOLDER_DARWIN_AMD64_SHA256/${DARWIN_AMD64}/" "$FORMULA"
+          sed -i "s/PLACEHOLDER_DARWIN_ARM64_SHA256/${DARWIN_ARM64}/" "$FORMULA"
+          sed -i "s/PLACEHOLDER_LINUX_AMD64_SHA256/${LINUX_AMD64}/" "$FORMULA"
+          sed -i "s/PLACEHOLDER_LINUX_ARM64_SHA256/${LINUX_ARM64}/" "$FORMULA"
+          
+          cat "$FORMULA"
+
+      - name: Commit and push changes
+        if: ${{ !github.event.inputs.dry_run }}
+        run: |
+          cd homebrew-tap
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --staged --quiet || git commit -m "chore: update azath to v${{ needs.get-version.outputs.version }}"
+          git push
+
+  # Update Scoop bucket
+  update-scoop:
+    needs: get-version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Scoop bucket
+        uses: actions/checkout@v4
+        with:
+          repository: azathsh/scoop-azath
+          token: ${{ secrets.TAP_GITHUB_TOKEN }}
+          path: scoop-azath
+
+      - name: Update manifest
+        run: |
+          VERSION="${{ needs.get-version.outputs.version }}"
+          echo "Updating Scoop manifest to v$VERSION"
+          
+          # Download checksums
+          curl -sL "https://github.com/azathsh/azath/releases/download/v${VERSION}/checksums.txt" -o /tmp/checksums.txt
+          
+          # Get SHA256 values
+          WINDOWS_AMD64=$(grep "azath_${VERSION}_windows_amd64.zip" /tmp/checksums.txt | awk '{print $1}')
+          WINDOWS_ARM64=$(grep "azath_${VERSION}_windows_arm64.zip" /tmp/checksums.txt | awk '{print $1}')
+          
+          # Update manifest
+          MANIFEST="scoop-azath/bucket/azath.json"
+          
+          cat > "$MANIFEST" << EOF
+          {
+              "version": "${VERSION}",
+              "description": "🏰 Azath - Protect your secrets from leaking into git",
+              "homepage": "https://azath.sh",
+              "license": "MIT",
+              "architecture": {
+                  "64bit": {
+                      "url": "https://github.com/azathsh/azath/releases/download/v${VERSION}/azath_${VERSION}_windows_amd64.zip",
+                      "hash": "${WINDOWS_AMD64}",
+                      "extract_dir": "azath_${VERSION}_windows_amd64"
+                  },
+                  "arm64": {
+                      "url": "https://github.com/azathsh/azath/releases/download/v${VERSION}/azath_${VERSION}_windows_arm64.zip",
+                      "hash": "${WINDOWS_ARM64}",
+                      "extract_dir": "azath_${VERSION}_windows_arm64"
+                  }
+              },
+              "bin": "azath.exe",
+              "checkver": {
+                  "github": "https://github.com/azathsh/azath"
+              },
+              "autoupdate": {
+                  "architecture": {
+                      "64bit": {
+                          "url": "https://github.com/azathsh/azath/releases/download/v\$version/azath_\$version_windows_amd64.zip",
+                          "extract_dir": "azath_\$version_windows_amd64"
+                      },
+                      "arm64": {
+                          "url": "https://github.com/azathsh/azath/releases/download/v\$version/azath_\$version_windows_arm64.zip",
+                          "extract_dir": "azath_\$version_windows_arm64"
+                      }
+                  },
+                  "hash": {
+                      "url": "\$baseurl/checksums.txt"
+                  }
+              },
+              "notes": [
+                  "🏰 Azath has been installed!",
+                  "",
+                  "To get started:",
+                  "  azath init          # Install git hooks in your repo",
+                  "  azath scan-all .    # Scan for existing secrets",
+                  "",
+                  "For more information: https://azath.sh/docs"
+              ],
+              "suggest": {
+                  "Git": ["git"]
+              },
+              "persist": [
+                  "config"
+              ]
+          }
+          EOF
+          
+          cat "$MANIFEST"
+
+      - name: Commit and push changes
+        if: ${{ !github.event.inputs.dry_run }}
+        run: |
+          cd scoop-azath
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --staged --quiet || git commit -m "chore: update azath to v${{ needs.get-version.outputs.version }}"
+          git push
+
+  # Update npm package
+  update-npm:
+    needs: get-version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Update package version
+        run: |
+          VERSION="${{ needs.get-version.outputs.version }}"
+          cd npm/azath
+          
+          # Update version in package.json
+          npm version "$VERSION" --no-git-tag-version
+          
+          cat package.json
+
+      - name: Publish to npm
+        if: ${{ !github.event.inputs.dry_run }}
+        run: |
+          cd npm/azath
+          npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

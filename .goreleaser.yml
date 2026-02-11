@@ -1,0 +1,362 @@
+# Azath Release Configuration
+# https://goreleaser.com
+#
+# This configuration handles:
+# - Cross-compilation for Linux, macOS, Windows (amd64, arm64)
+# - GitHub Releases with checksums and signatures
+# - Homebrew tap publishing
+# - Scoop manifest generation
+# - Docker image builds for multiple platforms
+# - SBOM generation
+# - Cosign signing
+
+version: 2
+
+project_name: azath
+
+before:
+  hooks:
+    - go mod tidy
+    - go mod verify
+
+# Build configuration for all platforms
+builds:
+  - id: azath
+    main: ./cmd/azath
+    binary: azath
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    goarm:
+      - "7"
+    ignore:
+      - goos: windows
+        goarch: arm64
+    ldflags:
+      - -s -w
+      - -X github.com/azathsh/azath/internal/version.Version={{.Version}}
+      - -X github.com/azathsh/azath/internal/version.Commit={{.Commit}}
+      - -X github.com/azathsh/azath/internal/version.Date={{.Date}}
+      - -X github.com/azathsh/azath/internal/version.BuiltBy=GoReleaser
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    flags:
+      - -trimpath
+
+# Archive configuration
+archives:
+  - id: default
+    format: tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        format: zip
+    files:
+      - README.md
+      - LICENSE
+      - CHANGELOG.md
+    wrap_in_directory: true
+
+# Checksum configuration
+checksum:
+  name_template: 'checksums.txt'
+  algorithm: sha256
+  split: false
+
+# SBOM generation
+sboms:
+  - id: azath
+    cmd: syft
+    args: ["$artifact", "-o", "spdx-json={{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}.sbom.json"]
+    documents:
+      - "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}.sbom.json"
+
+# Signing configuration with Cosign
+signs:
+  - cmd: cosign
+    env:
+      - COSIGN_EXPERIMENTAL=1
+    certificate: '${artifact}.pem'
+    signature: '${artifact}.sig'
+    args:
+      - sign-blob
+      - '--output-certificate=${certificate}'
+      - '--output-signature=${signature}'
+      - '${artifact}'
+      - --yes
+    artifacts: all
+    output: true
+
+# Docker configuration
+dockers:
+  # Linux AMD64 images
+  - image_templates:
+      - "azathsh/{{ .ProjectName }}:{{ .Version }}-amd64"
+      - "azathsh/{{ .ProjectName }}:latest-amd64"
+      - "ghcr.io/azathsh/{{ .ProjectName }}:{{ .Version }}-amd64"
+      - "ghcr.io/azathsh/{{ .ProjectName }}:latest-amd64"
+    dockerfile: Dockerfile.release
+    use: buildx
+    build_flag_templates:
+      - "--platform=linux/amd64"
+      - "--label=org.opencontainers.image.created={{ .Date }}"
+      - "--label=org.opencontainers.image.title={{ .ProjectName }}"
+      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.source={{ .GitURL }}"
+      - "--label=org.opencontainers.image.licenses=MIT"
+    goarch: amd64
+    extra_files:
+      - scripts/docker-entrypoint.sh
+
+  # Linux ARM64 images
+  - image_templates:
+      - "azathsh/{{ .ProjectName }}:{{ .Version }}-arm64"
+      - "azathsh/{{ .ProjectName }}:latest-arm64"
+      - "ghcr.io/azathsh/{{ .ProjectName }}:{{ .Version }}-arm64"
+      - "ghcr.io/azathsh/{{ .ProjectName }}:latest-arm64"
+    dockerfile: Dockerfile.release
+    use: buildx
+    build_flag_templates:
+      - "--platform=linux/arm64"
+      - "--label=org.opencontainers.image.created={{ .Date }}"
+      - "--label=org.opencontainers.image.title={{ .ProjectName }}"
+      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.source={{ .GitURL }}"
+      - "--label=org.opencontainers.image.licenses=MIT"
+    goarch: arm64
+    extra_files:
+      - scripts/docker-entrypoint.sh
+
+# Docker manifest for multi-arch images
+docker_manifests:
+  - name_template: "azathsh/{{ .ProjectName }}:{{ .Version }}"
+    image_templates:
+      - "azathsh/{{ .ProjectName }}:{{ .Version }}-amd64"
+      - "azathsh/{{ .ProjectName }}:{{ .Version }}-arm64"
+  - name_template: "azathsh/{{ .ProjectName }}:latest"
+    image_templates:
+      - "azathsh/{{ .ProjectName }}:latest-amd64"
+      - "azathsh/{{ .ProjectName }}:latest-arm64"
+  - name_template: "ghcr.io/azathsh/{{ .ProjectName }}:{{ .Version }}"
+    image_templates:
+      - "ghcr.io/azathsh/{{ .ProjectName }}:{{ .Version }}-amd64"
+      - "ghcr.io/azathsh/{{ .ProjectName }}:{{ .Version }}-arm64"
+  - name_template: "ghcr.io/azathsh/{{ .ProjectName }}:latest"
+    image_templates:
+      - "ghcr.io/azathsh/{{ .ProjectName }}:latest-amd64"
+      - "ghcr.io/azathsh/{{ .ProjectName }}:latest-arm64"
+
+# Docker signing
+docker_signs:
+  - cmd: cosign
+    env:
+      - COSIGN_EXPERIMENTAL=1
+    args:
+      - sign
+      - '${artifact}'
+      - --yes
+    artifacts: all
+
+# Homebrew tap configuration
+brews:
+  - name: azath
+    repository:
+      owner: azathsh
+      name: homebrew-tap
+      token: '{{ .Env.TAP_GITHUB_TOKEN }}'
+    folder: Formula
+    goarm: "7"
+    homepage: "https://azath.sh"
+    description: "🏰 Azath - Protect your secrets from leaking into git"
+    license: "MIT"
+    skip_upload: false
+    test: |
+      system "#{bin}/azath", "version"
+    install: |
+      bin.install "azath"
+    caveats: |
+      🏰 Azath has been installed!
+      
+      To get started:
+        azath init          # Install git hooks in your repo
+        azath scan-all .    # Scan for existing secrets
+      
+      For more information: https://azath.sh/docs
+    dependencies:
+      - name: git
+        type: optional
+    conflicts:
+      - azath-bin
+
+# Scoop configuration for Windows
+scoops:
+  - name: azath
+    repository:
+      owner: azathsh
+      name: scoop-azath
+      token: '{{ .Env.TAP_GITHUB_TOKEN }}'
+    folder: bucket
+    license: MIT
+    description: "🏰 Azath - Protect your secrets from leaking into git"
+    homepage: "https://azath.sh"
+    skip_upload: false
+    depends:
+      - git
+    persist:
+      - config
+    suggest:
+      git: ["git"]
+    notes: |
+      🏰 Azath has been installed!
+      
+      To get started:
+        azath init          # Install git hooks in your repo
+        azath scan-all .    # Scan for existing secrets
+      
+      For more information: https://azath.sh/docs
+
+# Changelog configuration
+changelog:
+  sort: asc
+  use: github
+  filters:
+    exclude:
+      - '^docs:'
+      - '^test:'
+      - '^ci:'
+      - '^chore:'
+      - '^style:'
+      - '^refactor:'
+      - Merge pull request
+      - Merge branch
+  groups:
+    - title: '🔒 Security'
+      regexp: '^.*?(security|vuln|cve|exploit).*?$'
+      order: 0
+    - title: '✨ Features'
+      regexp: '^.*?feat(\(.+\))??!?:.+$'
+      order: 1
+    - title: '🐛 Bug Fixes'
+      regexp: '^.*?fix(\(.+\))??!?:.+$'
+      order: 2
+    - title: '📚 Documentation'
+      regexp: '^.*?docs(\(.+\))??!?:.+$'
+      order: 3
+    - title: '⚡ Performance'
+      regexp: '^.*?perf(\(.+\))??!?:.+$'
+      order: 4
+    - title: '🧪 Testing'
+      regexp: '^.*?test(\(.+\))??!?:.+$'
+      order: 5
+    - title: '🔧 Maintenance'
+      regexp: '^.*?(chore|refactor|style)(\(.+\))??!?:.+$'
+      order: 6
+    - title: 'Other'
+      order: 999
+
+# GitHub Releases configuration
+release:
+  github:
+    owner: azathsh
+    name: azath
+  draft: false
+  prerelease: auto
+  replace_existing_draft: true
+  replace_existing_assets: true
+  target_commitish: '{{ .Commit }}'
+  name_template: "v{{.Version}}"
+  header: |
+    ## 🏰 Azath v{{ .Version }}
+    
+    Protect your secrets from leaking into git.
+    
+    ### Quick Install
+    
+    **macOS/Linux (Homebrew):**
+    ```bash
+    brew tap azathsh/azath
+    brew install azath
+    ```
+    
+    **Windows (Scoop):**
+    ```powershell
+    scoop bucket add azath https://github.com/azathsh/scoop-azath
+    scoop install azath
+    ```
+    
+    **npm (cross-platform):**
+    ```bash
+    npm install -g azath
+    ```
+    
+    **Docker:**
+    ```bash
+    docker run --rm -v $(pwd):/code azathsh/azath:latest scan-all /code
+    ```
+    
+    **Direct Install:**
+    ```bash
+    curl -sSL https://azath.sh/install.sh | sh
+    ```
+    
+    ### Verification
+    
+    All artifacts are signed with Cosign. To verify:
+    ```bash
+    cosign verify-blob --certificate azath_{{ .Version }}_linux_amd64.tar.gz.pem \
+      --signature azath_{{ .Version }}_linux_amd64.tar.gz.sig \
+      --certificate-identity-regexp '^https://github.com/azathsh/azath/' \
+      --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
+      azath_{{ .Version }}_linux_amd64.tar.gz
+    ```
+  footer: |
+    ---
+    
+    📚 [Documentation](https://azath.sh/docs) | 
+    🐛 [Issue Tracker](https://github.com/azathsh/azath/issues) | 
+    💬 [Discussions](https://github.com/azathsh/azath/discussions)
+  
+  extra_files:
+    - glob: ./scripts/install.sh
+      name_template: install.sh
+    - glob: ./scoop/azath.json
+      name_template: scoop-manifest.json
+
+# Snapshot configuration for nightly builds
+snapshot:
+  version_template: "{{ incpatch .Version }}-dev+{{ .ShortCommit }}"
+
+# Nightly build configuration
+nightly:
+  tag_name: nightly
+  publish_release: true
+  keep_single_release: true
+
+# Source archive
+source:
+  enabled: true
+  name_template: '{{ .ProjectName }}_{{ .Version }}_source'
+  format: tar.gz
+
+# Announcement configuration (requires additional tokens)
+# announce:
+#   twitter:
+#     enabled: true
+#     message_template: '🏰 Azath {{ .Version }} is out! Protect your secrets from leaking into git. https://github.com/azathsh/azath/releases/tag/{{ .Tag }}'
+#   discord:
+#     enabled: true
+#     message_template: '🏰 **Azath {{ .Version }}** is now available!\n\nProtect your secrets from leaking into git.\n\n{{ .ReleaseURL }}'
+
+# Upload configuration for additional destinations
+# upload:
+#   - name: production
+#     target: s3://azath-releases
+#     extra_files:
+#       - glob: ./checksums.txt
