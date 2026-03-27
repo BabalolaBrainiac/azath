@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+
+  --font-serif: var(--font-cinzel);
+  --font-mono: var(--font-space-mono);
+
+  --animate-glitch: glitch 1s linear infinite;
+
+  @keyframes glitch {
+
+    2%,
+    64% {
+      transform: translate(2px, 0) skew(0deg);
+    }
+
+    4%,
+    60% {
+      transform: translate(-2px, 0) skew(0deg);
+    }
+
+    62% {
+      transform: translate(0, 0) skew(5deg);
+    }
+  }
+}
+
+:root {
+  /* Deep Void */
+  --background: #050505;
+
+  /* Ancient Stone / Bone */
+  --foreground: #e0e0e0;
+
+  /* Chaos Magic (Ice/Fire) */
+  --primary: #ff3300;
+  /* Telas Orange */
+  --secondary: #00e5ff;
+  /* Omtose Ice */
+
+  /* Stark Structure */
+  --border: #333333;
+  --muted: #1a1a1a;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-space-mono);
+  /* Default to mono for tool feel */
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 50px 50px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-serif);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
