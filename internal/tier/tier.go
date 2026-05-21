@@ -34,6 +34,11 @@ import (
 	"time"
 )
 
+// LicenseVerifier is a function that validates a raw license string cryptographically.
+// The licensing package provides licensing.VerifyLicenseKey as the canonical implementation.
+// It is injected via WithLicenseVerifier to avoid a circular import between tier and licensing.
+type LicenseVerifier func(licenseStr string) error
+
 // Tier represents the product tier level
 type Tier int
 
@@ -346,58 +351,81 @@ var FeatureRegistry = map[Feature]FeatureMetadata{
 // Manager handles tier configuration and validation
 // It is safe for concurrent use across multiple goroutines.
 type Manager struct {
-	mu              sync.RWMutex
-	tier            Tier
-	license         string
-	valid           bool
-	validatedAt     time.Time
-	features        map[Feature]bool // Override specific features
-	featureCallbacks map[Feature][]func(bool) // Callbacks for feature state changes
+	mu               sync.RWMutex
+	tier             Tier
+	license          string
+	valid            bool
+	validatedAt      time.Time
+	features         map[Feature]bool
+	featureCallbacks map[Feature][]func(bool)
+
+	// licenseVerifier performs cryptographic signature verification on the license key.
+	// Injected via WithLicenseVerifier to avoid a circular import with internal/licensing.
+	// When nil, only format validation is performed (allows core tier without a verifier).
+	licenseVerifier LicenseVerifier
 }
 
-// NewManager creates a tier manager with the specified tier level
-func NewManager(tier Tier) *Manager {
-	return &Manager{
-		tier:             tier,
+// NewManager creates a tier manager with the specified tier level.
+func NewManager(t Tier, opts ...ManagerOption) *Manager {
+	m := &Manager{
+		tier:             t,
 		features:         make(map[Feature]bool),
 		featureCallbacks: make(map[Feature][]func(bool)),
-		valid:            tier == CoreTier, // Core tier is always valid
+		valid:            t == CoreTier, // Core tier is always valid without a license
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// ManagerOption configures a tier Manager.
+type ManagerOption func(*Manager)
+
+// WithLicenseVerifier injects a cryptographic license verifier.
+// Pass licensing.VerifyLicenseKey from internal/licensing to enable Ed25519 validation.
+// When not set, only format-based validation is performed.
+func WithLicenseVerifier(v LicenseVerifier) ManagerOption {
+	return func(m *Manager) {
+		m.licenseVerifier = v
 	}
 }
 
-// NewFromEnvironment creates a tier manager from environment variables
+// NewFromEnvironment creates a tier manager from environment variables.
+// To enable full Ed25519 signature verification, pass WithLicenseVerifier(licensing.VerifyLicenseKey)
+// when constructing the manager.
 //
 // Recognized environment variables:
 //   - AZATH_TIER: "core", "pro", or "enterprise"
 //   - AZATH_LICENSE: License key for PRO/ENTERPRISE tiers
 //   - AZATH_LICENSE_FILE: Path to a file containing the license key
-func NewFromEnvironment() *Manager {
+func NewFromEnvironment(opts ...ManagerOption) *Manager {
 	tierStr := os.Getenv("AZATH_TIER")
 	license := os.Getenv("AZATH_LICENSE")
 
-	// Check for license file
 	if licenseFile := os.Getenv("AZATH_LICENSE_FILE"); licenseFile != "" && license == "" {
 		if data, err := os.ReadFile(licenseFile); err == nil {
 			license = strings.TrimSpace(string(data))
 		}
 	}
 
-	tier := ParseTier(tierStr)
+	parsedTier := ParseTier(tierStr)
 
 	m := &Manager{
-		tier:             tier,
+		tier:             parsedTier,
 		license:          license,
 		features:         make(map[Feature]bool),
 		featureCallbacks: make(map[Feature][]func(bool)),
 	}
+	for _, opt := range opts {
+		opt(m)
+	}
 
-	// Validate license for paid tiers
-	if tier > CoreTier {
+	if parsedTier > CoreTier {
 		m.valid = m.validateLicense()
 		if m.valid {
 			m.validatedAt = time.Now()
 		} else {
-			// Fall back to core tier on invalid license
 			m.tier = CoreTier
 		}
 	} else {
@@ -566,23 +594,25 @@ func (m *Manager) ListUpgradeableFeatures() []FeatureMetadata {
 	return upgradeable
 }
 
-// validateLicense validates the license key for paid tiers
-// This performs basic format validation. Full validation requires
-// calling the license server or verifying the cryptographic signature.
+// validateLicense validates the license key for paid tiers.
+// Format check is always performed. When a LicenseVerifier has been injected
+// via WithLicenseVerifier, full Ed25519 signature verification is performed.
 func (m *Manager) validateLicense() bool {
 	if m.license == "" {
 		return false
 	}
-
-	// Basic format validation
-	// License keys are expected to be in format: AZATH-XXXX-XXXX-XXXX or azath_...
 	if len(m.license) < 20 {
 		return false
 	}
-
-	// Accept well-formed keys for now
-	// TODO: Implement cryptographic signature verification
-	return strings.HasPrefix(m.license, "AZATH-") || strings.HasPrefix(m.license, "azath_")
+	if !strings.HasPrefix(m.license, "AZATH-") && !strings.HasPrefix(m.license, "azath_") {
+		return false
+	}
+	if m.licenseVerifier != nil {
+		if err := m.licenseVerifier(m.license); err != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // License returns the current license key (masked for security)
@@ -656,8 +686,10 @@ var (
 	globalMu          sync.RWMutex
 )
 
-// Global returns the global tier manager instance
-// This is initialized lazily from environment variables
+// Global returns the global tier manager instance.
+// This is initialized lazily from environment variables.
+// Wire in Ed25519 verification by calling SetGlobal(NewFromEnvironment(WithLicenseVerifier(licensing.VerifyLicenseKey)))
+// from cmd/azath's main init path.
 func Global() *Manager {
 	globalManagerOnce.Do(func() {
 		globalManager = NewFromEnvironment()

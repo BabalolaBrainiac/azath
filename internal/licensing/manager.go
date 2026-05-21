@@ -2,8 +2,8 @@
 //
 // The licensing system supports:
 //   - Multiple license types (Personal, Team, Enterprise)
-//   - Offline validation with cryptographic signatures
-//   - Online validation with license server
+//   - Offline validation with Ed25519 cryptographic signatures
+//   - Online validation with license server (PR #3)
 //   - License expiration and renewal
 //   - Seat-based licensing for teams
 //   - Grace periods for expired licenses
@@ -11,7 +11,7 @@
 // License Format:
 //
 //	AZATH-<TYPE>-<ID>-<SIGNATURE>
-//	│     │      │    └─ RSA signature (base64)
+//	│     │      │    └─ Ed25519 signature over sha256(TYPE+"|"+ID+"|"+ISSUED_TO), base64 URL-encoded
 //	│     │      └─ Unique identifier
 //	│     └─ License type (PRO, ENT, TRIAL)
 //	└─ Prefix
@@ -22,14 +22,13 @@
 package licensing
 
 import (
-	"crypto"
-	"crypto/ecdsa"
-	"crypto/rand"
-	"crypto/rsa"
+	_ "embed"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -41,6 +40,49 @@ import (
 
 	"github.com/azathsh/azath/internal/tier"
 )
+
+// embeddedPublicKey is the Ed25519 public key used to verify offline license signatures.
+// The matching private key is stored in CCI context "azath-signing" as LICENSE_SIGNING_KEY
+// and is never committed to the repository.
+//
+//go:embed pubkey.pem
+var embeddedPublicKeyPEM []byte
+
+// loadEmbeddedPublicKey parses the embedded PEM-encoded Ed25519 public key.
+func loadEmbeddedPublicKey() (ed25519.PublicKey, error) {
+	block, _ := pem.Decode(embeddedPublicKeyPEM)
+	if block == nil {
+		return nil, errors.New("licensing: failed to decode embedded public key PEM block")
+	}
+	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("licensing: parse embedded public key: %w", err)
+	}
+	edPub, ok := pub.(ed25519.PublicKey)
+	if !ok {
+		return nil, fmt.Errorf("licensing: embedded key is %T, want ed25519.PublicKey", pub)
+	}
+	return edPub, nil
+}
+
+// VerifyLicenseKey verifies a license string's Ed25519 signature using the embedded public key.
+// This function is exported so that internal/tier can inject it without creating a circular import.
+// A non-nil error means the license is malformed, tampered, or signed by a different key.
+func VerifyLicenseKey(licenseStr string) error {
+	pub, err := loadEmbeddedPublicKey()
+	if err != nil {
+		return err
+	}
+	license, err := ParseLicense(licenseStr)
+	if err != nil {
+		return err
+	}
+	if license.Signature == "" {
+		return errors.New("licensing: license has no signature")
+	}
+	return verifyEd25519Signature(pub, license)
+}
+
 
 // LicenseType represents the type of license
 type LicenseType string
@@ -226,12 +268,11 @@ type Validator interface {
 
 // Manager handles license operations and caching
 type Manager struct {
-	mu            sync.RWMutex
-	current       *License
-	validator     Validator
-	mode          ValidationMode
-	cachePath     string
-	publicKey     crypto.PublicKey
+	mu             sync.RWMutex
+	current        *License
+	validator      Validator
+	mode           ValidationMode
+	cachePath      string
 	onStatusChange func(old, new LicenseStatus)
 
 	// gracePeriod is how long to allow use after expiry
@@ -242,6 +283,10 @@ type Manager struct {
 
 	// validationInterval is how often to re-validate
 	validationInterval time.Duration
+
+	// publicKey is the Ed25519 public key used for offline signature verification.
+	// Defaults to the key embedded in pubkey.pem.
+	publicKey ed25519.PublicKey
 }
 
 // LicenseStatus represents the current license state
@@ -301,8 +346,9 @@ func WithCachePath(path string) ManagerOption {
 	}
 }
 
-// WithPublicKey sets the public key for signature verification
-func WithPublicKey(key crypto.PublicKey) ManagerOption {
+// WithPublicKey sets an explicit Ed25519 public key for signature verification,
+// overriding the embedded pubkey.pem. Useful for testing with generated keys.
+func WithPublicKey(key ed25519.PublicKey) ManagerOption {
 	return func(m *Manager) {
 		m.publicKey = key
 	}
@@ -322,24 +368,31 @@ func WithStatusCallback(fn func(old, new LicenseStatus)) ManagerOption {
 	}
 }
 
-// NewManager creates a new license manager
+// NewManager creates a new license manager.
+// By default it loads the embedded Ed25519 public key for offline signature verification.
 func NewManager(opts ...ManagerOption) *Manager {
 	m := &Manager{
 		mode:               ValidationModeAuto,
 		validationInterval: 24 * time.Hour,
-		gracePeriod:        7 * 24 * time.Hour, // 7 days grace period
+		gracePeriod:        7 * 24 * time.Hour,
 	}
 
 	for _, opt := range opts {
 		opt(m)
 	}
 
-	// Set default cache path
+	// Load embedded public key if none explicitly set.
+	if m.publicKey == nil {
+		if pub, err := loadEmbeddedPublicKey(); err == nil {
+			m.publicKey = pub
+		}
+		// If loading fails we still function; verifySignature will be skipped.
+	}
+
 	if m.cachePath == "" {
 		m.cachePath = defaultCachePath()
 	}
 
-	// Set default validator
 	if m.validator == nil {
 		m.validator = &defaultValidator{
 			publicKey: m.publicKey,
@@ -515,7 +568,7 @@ func (m *Manager) Clear() error {
 
 // licenseRegex matches the standard license format
 // AZATH-<TYPE>-<ID>-<SIGNATURE>
-var licenseRegex = regexp.MustCompile(`^(?i)AZATH-([A-Z]+)-([A-Z0-9]+)-([A-Za-z0-9+/=]+)$`)
+var licenseRegex = regexp.MustCompile(`^(?i)AZATH-([A-Z]+)-([A-Z0-9]+)-(.*)$`)
 
 // ParseLicense parses a license string into a License struct
 func ParseLicense(licenseStr string) (*License, error) {
@@ -580,7 +633,7 @@ func typeToTier(t LicenseType) tier.Tier {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 type defaultValidator struct {
-	publicKey crypto.PublicKey
+	publicKey ed25519.PublicKey
 }
 
 func (v *defaultValidator) Validate(license *License, mode ValidationMode) error {
@@ -595,8 +648,8 @@ func (v *defaultValidator) Validate(license *License, mode ValidationMode) error
 
 	// If online mode requested, also validate with server
 	if mode == ValidationModeOnline || mode == ValidationModeAuto {
-		// TODO: Implement online validation
-		// For now, offline validation is sufficient
+		// DEFERRED(PR #3): Implement online validation with license server.
+		// For now, offline cryptographic validation is sufficient.
 	}
 
 	return nil
@@ -624,26 +677,39 @@ func (v *defaultValidator) validateOffline(license *License) error {
 }
 
 func (v *defaultValidator) verifySignature(license *License) error {
-	// Build payload to verify
-	payload := fmt.Sprintf("%s-%s-%s", license.Type, license.ID, license.IssuedTo)
+	if v.publicKey == nil {
+		return errors.New("licensing: no public key configured for signature verification")
+	}
+	return verifyEd25519Signature(v.publicKey, license)
+}
+
+// verifyEd25519Signature verifies an Ed25519 signature on a parsed license.
+// Payload is sha256(Type + "|" + ID + "|" + IssuedTo).
+func verifyEd25519Signature(pub ed25519.PublicKey, license *License) error {
+	sig, err := base64.URLEncoding.DecodeString(license.Signature)
+	if err != nil {
+		// Fallback: try standard encoding (legacy licenses may use StdEncoding)
+		sig, err = base64.StdEncoding.DecodeString(license.Signature)
+		if err != nil {
+			return fmt.Errorf("licensing: decode signature: %w", err)
+		}
+	}
+	if len(sig) != ed25519.SignatureSize {
+		return fmt.Errorf("licensing: signature length %d, want %d", len(sig), ed25519.SignatureSize)
+	}
+
+	payload := licenseSigningPayload(license)
 	hash := sha256.Sum256([]byte(payload))
 
-	sig, err := base64.StdEncoding.DecodeString(license.Signature)
-	if err != nil {
-		return err
+	if !ed25519.Verify(pub, hash[:], sig) {
+		return errors.New("licensing: signature verification failed")
 	}
+	return nil
+}
 
-	switch key := v.publicKey.(type) {
-	case *rsa.PublicKey:
-		return rsa.VerifyPKCS1v15(key, crypto.SHA256, hash[:], sig)
-	case *ecdsa.PublicKey:
-		if !ecdsa.VerifyASN1(key, hash[:], sig) {
-			return fmt.Errorf("ECDSA verification failed")
-		}
-		return nil
-	default:
-		return fmt.Errorf("unsupported key type: %T", key)
-	}
+// licenseSigningPayload returns the canonical string used as signing input.
+func licenseSigningPayload(license *License) string {
+	return string(license.Type) + "|" + license.ID + "|" + license.IssuedTo
 }
 
 func (v *defaultValidator) ValidateString(licenseStr string, mode ValidationMode) (*License, error) {
@@ -663,60 +729,65 @@ func (v *defaultValidator) ValidateString(licenseStr string, mode ValidationMode
 // Key Generation (for license server use)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// GenerateKeyPair generates a new RSA key pair for license signing
-func GenerateKeyPair() (*rsa.PrivateKey, *rsa.PublicKey, error) {
-	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+// GenerateKeyPair generates a new Ed25519 key pair for license signing.
+// The private key should be stored securely (e.g., CCI context as LICENSE_SIGNING_KEY)
+// and never committed to version control. The public key is embedded via pubkey.pem.
+func GenerateKeyPair() (ed25519.PublicKey, ed25519.PrivateKey, error) {
+	pub, priv, err := ed25519.GenerateKey(nil)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("licensing: generate Ed25519 key pair: %w", err)
 	}
-	return privateKey, &privateKey.PublicKey, nil
+	return pub, priv, nil
 }
 
-// EncodePublicKey encodes a public key to PEM format
-func EncodePublicKey(key *rsa.PublicKey) ([]byte, error) {
-	pubKeyBytes, err := x509.MarshalPKIXPublicKey(key)
+// EncodePublicKey encodes an Ed25519 public key to PKIX PEM format for storage in pubkey.pem.
+func EncodePublicKey(key ed25519.PublicKey) ([]byte, error) {
+	pubBytes, err := x509.MarshalPKIXPublicKey(key)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("licensing: marshal public key: %w", err)
 	}
-
-	pemBlock := &pem.Block{
-		Type:  "PUBLIC KEY",
-		Bytes: pubKeyBytes,
-	}
-
-	return pem.EncodeToMemory(pemBlock), nil
+	return pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubBytes}), nil
 }
 
-// DecodePublicKey decodes a PEM-encoded public key
-func DecodePublicKey(pemData []byte) (crypto.PublicKey, error) {
+// DecodePublicKey decodes a PKIX PEM-encoded Ed25519 public key.
+func DecodePublicKey(pemData []byte) (ed25519.PublicKey, error) {
 	block, _ := pem.Decode(pemData)
 	if block == nil {
-		return nil, fmt.Errorf("failed to parse PEM block")
+		return nil, errors.New("licensing: failed to parse PEM block")
 	}
-
-	return x509.ParsePKIXPublicKey(block.Bytes)
+	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("licensing: parse public key: %w", err)
+	}
+	edPub, ok := pub.(ed25519.PublicKey)
+	if !ok {
+		return nil, fmt.Errorf("licensing: key is %T, want ed25519.PublicKey", pub)
+	}
+	return edPub, nil
 }
 
-// SignLicense creates a signed license string (for license server use)
-func SignLicense(licenseType LicenseType, id, issuedTo string, expiresAt time.Time, seats int, privateKey *rsa.PrivateKey) (string, error) {
-	// Build payload
-	payload := fmt.Sprintf("%s-%s-%s", licenseType, id, issuedTo)
-	hash := sha256.Sum256([]byte(payload))
-
-	// Sign
-	signature, err := rsa.SignPKCS1v15(rand.Reader, privateKey, crypto.SHA256, hash[:])
-	if err != nil {
-		return "", err
+// SignLicense creates a signed license string using an Ed25519 private key.
+// This is for use by the license server only — the private key must never
+// be embedded in or shipped with the Azath binary.
+func SignLicense(licenseType LicenseType, id, issuedTo string, expiresAt time.Time, seats int, privateKey ed25519.PrivateKey) (string, error) {
+	license := &License{
+		Type:     licenseType,
+		ID:       id,
+		IssuedTo: issuedTo,
+		ExpiresAt: expiresAt,
+		Seats:    seats,
 	}
 
-	// Format license
-	licenseStr := fmt.Sprintf("AZATH-%s-%s-%s",
+	payload := licenseSigningPayload(license)
+	hash := sha256.Sum256([]byte(payload))
+
+	sig := ed25519.Sign(privateKey, hash[:])
+
+	return fmt.Sprintf("AZATH-%s-%s-%s",
 		licenseType,
 		id,
-		base64.StdEncoding.EncodeToString(signature),
-	)
-
-	return licenseStr, nil
+		base64.URLEncoding.EncodeToString(sig),
+	), nil
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
