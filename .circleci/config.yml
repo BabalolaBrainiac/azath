@@ -1,3 +1,18 @@
+# PR #8 — branch: chore/goreleaser-circleci
+#
+# STATUS: Draft — functional skeleton, needs these before merging:
+#   1. release-r2-mirror: replace echo stub with real wrangler r2 object put loop
+#      (mirror *.tar.gz *.zip *.sig *.pem *.sbom.json + checksums.txt)
+#      then: echo "${CIRCLE_TAG}" | wrangler secret put LATEST_VERSION --name azath-install-router
+#   2. release-homebrew / release-scoop: replace echo stubs with real
+#      goreleaser release --skip=publish + tap-token bump via TAP_GITHUB_TOKEN
+#   3. Smoke-validate locally: goreleaser release --snapshot --skip=publish
+#      and confirm all platform targets appear in dist/
+#   4. Ensure CCI context "azath-cloudflare" has all vars from docs/CICD_CLOUDFLARE_PLAN.md Part 5
+#   5. Remove preview-cleanup echo stub or wire real wrangler delete
+#
+# Gate: goreleaser --snapshot --skip=publish produces all targets; cosign sigs verify with pubkey
+
 version: 2.1
 
 x-release-filters: &release-filters

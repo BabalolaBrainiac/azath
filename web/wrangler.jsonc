@@ -1,3 +1,19 @@
+// Frontend migration — no dedicated branch number; opens after PR #1 merges
+// Branch name: feat/web-cloudflare-migration (open alongside or after PR #1)
+//
+// STATUS: Config ready. Needs before merging:
+//   1. Install adapter: cd web && npm i -D @opennextjs/cloudflare@latest wrangler@latest
+//   2. Add build scripts to web/package.json:
+//        "build:cf": "opennextjs-cloudflare build"
+//        "deploy":   "wrangler deploy"
+//        "deploy:staging": "wrangler deploy --env staging"
+//   3. Remove export const runtime = "edge" from any page/layout file
+//      (incompatible with OpenNext adapter)
+//   4. Infra prerequisite: apply cloudflare/projects/azath/workers.tf
+//      (module web_frontend must exist before wrangler deploy runs)
+//   5. Verify: curl -I https://azath.sh returns CF-Ray header (not Vercel)
+//   6. DNS: remove Vercel A/CNAME records from dns.tf after worker is live
+//   7. account_id comes from CLOUDFLARE_ACCOUNT_ID env var — never hardcode here
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "azath-web",

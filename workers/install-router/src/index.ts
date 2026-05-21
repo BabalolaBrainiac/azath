@@ -1,3 +1,23 @@
+// PR #6 — branch: test/install-router
+//
+// STATUS: Implementation complete. Needs tests before merging:
+//   1. Run: cd workers/install-router && npm test
+//      Gate: coverage >= 90% on all routes
+//   2. Test matrix (vitest + miniflare):
+//      - GET /install.sh    -> 200 with text/plain + security headers
+//      - GET /install.ps1   -> 200 with text/plain
+//      - GET /latest        -> 302 to github releases
+//      - GET /version       -> 200 JSON {version, released_at}
+//      - GET /releases/:tag/:asset -> 200 binary + X-Checksum-SHA256 header
+//      - GET /releases/:tag/:asset (missing) -> 404 JSON
+//      - GET /download      -> 302 with OS/arch detection (UA matrix: mac/linux/win x amd64/arm64)
+//      - GET /unknown-path  -> 404 JSON
+//   3. After tests pass, deploy to staging:
+//      wrangler deploy --name azath-install-router-staging
+//   4. Confirm wrangler.jsonc R2 bucket binding matches TF: azath-binaries
+//
+// Gate: workers/install-router/ coverage >= 90%
+
 export interface Env {
   BINARIES_BUCKET: R2Bucket;
   ENVIRONMENT: string;

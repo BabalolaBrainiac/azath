@@ -1,3 +1,8 @@
+// PR #6 — branch: test/install-router
+// This file is ready. Confirm bucket_name matches Terraform output before deploying.
+// Terraform resource: cloudflare/projects/azath/r2.tf -> azath-binaries
+// LATEST_VERSION var is NOT here — injected via: wrangler secret put LATEST_VERSION
+// (done automatically in PR #8 release-r2-mirror job after each tag)
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "azath-install-router",

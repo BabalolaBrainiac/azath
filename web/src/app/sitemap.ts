@@ -1,3 +1,5 @@
+// Frontend migration — branch: feat/web-cloudflare-migration
+// STATUS: Ready. Extend URL list when new pages are added before the PR merges.
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
