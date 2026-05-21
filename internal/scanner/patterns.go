@@ -2,32 +2,6 @@ package scanner
 
 import "regexp"
 
-// Severity represents the severity level of a pattern
-type Severity int
-
-const (
-	SeverityCritical Severity = iota
-	SeverityHigh
-	SeverityMedium
-	SeverityLow
-	SeverityInfo
-)
-
-func (s Severity) String() string {
-	switch s {
-	case SeverityCritical:
-		return "CRITICAL"
-	case SeverityHigh:
-		return "HIGH"
-	case SeverityMedium:
-		return "MEDIUM"
-	case SeverityLow:
-		return "LOW"
-	default:
-		return "INFO"
-	}
-}
-
 // Pattern represents a secret detection pattern with enhanced metadata
 type Pattern struct {
 	Name         string

@@ -50,8 +50,12 @@ func (p *Printer) Print(text string) {
 }
 
 // Println prints a line to stdout
-func (p *Printer) Println(text string) {
-	fmt.Fprintln(p.Out, text)
+func (p *Printer) Println(text ...string) {
+	if len(text) == 0 {
+		fmt.Fprintln(p.Out)
+	} else {
+		fmt.Fprintln(p.Out, text[0])
+	}
 }
 
 // Printf prints formatted text to stdout
@@ -97,10 +101,10 @@ func (p *Printer) Box(content string, opts BoxOptions) {
 	
 	// Use theme colors if not specified
 	if opts.BorderColor == "" {
-		opts.BorderColor = t.Primary
+		opts.BorderColor = t.PrimaryColor
 	}
 	if opts.TitleColor == "" {
-		opts.TitleColor = t.Primary
+		opts.TitleColor = t.PrimaryColor
 	}
 	
 	innerWidth := opts.Width - 2 // Account for borders
@@ -136,8 +140,8 @@ func (p *Printer) Box(content string, opts BoxOptions) {
 // InfoBox draws an info-styled box
 func (p *Printer) InfoBox(content string) {
 	opts := DefaultBoxOptions()
-	opts.BorderColor = p.Theme.Info
-	opts.TitleColor = p.Theme.Info
+	opts.BorderColor = p.Theme.InfoColor
+	opts.TitleColor = p.Theme.InfoColor
 	opts.Title = "Info"
 	p.Box(content, opts)
 }
@@ -145,8 +149,8 @@ func (p *Printer) InfoBox(content string) {
 // SuccessBox draws a success-styled box
 func (p *Printer) SuccessBox(content string) {
 	opts := DefaultBoxOptions()
-	opts.BorderColor = p.Theme.Success
-	opts.TitleColor = p.Theme.Success
+	opts.BorderColor = p.Theme.SuccessColor
+	opts.TitleColor = p.Theme.SuccessColor
 	opts.Title = "Success"
 	p.Box(content, opts)
 }
@@ -154,8 +158,8 @@ func (p *Printer) SuccessBox(content string) {
 // WarningBox draws a warning-styled box
 func (p *Printer) WarningBox(content string) {
 	opts := DefaultBoxOptions()
-	opts.BorderColor = p.Theme.Warning
-	opts.TitleColor = p.Theme.Warning
+	opts.BorderColor = p.Theme.WarningColor
+	opts.TitleColor = p.Theme.WarningColor
 	opts.Title = "Warning"
 	p.Box(content, opts)
 }
@@ -163,8 +167,8 @@ func (p *Printer) WarningBox(content string) {
 // ErrorBox draws an error-styled box
 func (p *Printer) ErrorBox(content string) {
 	opts := DefaultBoxOptions()
-	opts.BorderColor = p.Theme.Error
-	opts.TitleColor = p.Theme.Error
+	opts.BorderColor = p.Theme.ErrorColor
+	opts.TitleColor = p.Theme.ErrorColor
 	opts.Title = "Error"
 	p.Box(content, opts)
 }
@@ -315,7 +319,7 @@ func (p *Printer) BulletList(items []string) {
 // NumberedList prints a numbered list
 func (p *Printer) NumberedList(items []string) {
 	for i, item := range items {
-		p.Printf("  %s%d.%s %s\n", p.Theme.Dim, i+1, p.Theme.Reset, item)
+		p.Printf("  %s%d.%s %s\n", p.Theme.Dim(""), i+1, p.Theme.Reset(), item)
 	}
 }
 
@@ -331,9 +335,9 @@ func (p *Printer) KeyValue(pairs map[string]string) {
 	
 	for k, v := range pairs {
 		p.Printf("  %s%s:%s %s\n", 
-			p.Theme.Muted, 
+			p.Theme.Muted(""), 
 			theme.PadRight(k, maxLen), 
-			p.Theme.Reset,
+			p.Theme.Reset(),
 			v)
 	}
 }
@@ -434,7 +438,7 @@ func (pb *ProgressBar) Render() string {
 	var result strings.Builder
 	
 	// Colored filled portion
-	result.WriteString(pb.Theme.Colorize(pb.Theme.Success, strings.Repeat(pb.FilledChar, filled)))
+	result.WriteString(pb.Theme.Colorize(pb.Theme.SuccessColor, strings.Repeat(pb.FilledChar, filled)))
 	result.WriteString(pb.Theme.DimText(strings.Repeat(pb.EmptyChar, empty)))
 	
 	if pb.showPercent {
@@ -447,7 +451,7 @@ func (pb *ProgressBar) Render() string {
 // RenderWithCount renders with count (e.g., "47/100")
 func (pb *ProgressBar) RenderWithCount() string {
 	bar := pb.Render()
-	return fmt.Sprintf("%s  %s%d/%d%s", bar, pb.Theme.Dim, pb.Current, pb.Total, pb.Theme.Reset)
+	return fmt.Sprintf("%s  %s%d/%d%s", bar, pb.Theme.Dim(""), pb.Current, pb.Total, pb.Theme.Reset())
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -471,8 +475,8 @@ var (
 	LineSpinner   = []string{"-", "\\", "|", "/"}
 	ArrowSpinner  = []string{"←", "↖", "↑", "↗", "→", "↘", "↓", "↙"}
 	PulseSpinner  = []string{"◐", "◓", "◑", "◒"}
-	MoonSpinner   = []string{"🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"}
-	StarSpinner   = []string{"✶", "✸", "✹", "✺", "✹", "✷"}
+	MoonSpinner   = []string{"o", "O", "o", "O", "o", "O", "o", "O"}
+	StarSpinner   = []string{"*", "+", "*", "+", "*", "+"}
 )
 
 // NewSpinner creates a new spinner
@@ -521,7 +525,7 @@ func (s *Spinner) Start() {
 				s.mu.Unlock()
 				
 				// Clear line and print spinner
-				fmt.Printf("\r\033[K%s %s %s", s.theme.Info(frame), s.theme.DimText(msg), s.theme.Reset)
+				fmt.Printf("\r\033[K%s %s %s", s.theme.Info(frame), s.theme.DimText(msg), s.theme.Reset())
 				
 			case <-s.stop:
 				// Clear line
@@ -556,13 +560,13 @@ func (s *Spinner) SetMessage(msg string) {
 // Success stops the spinner with a success message
 func (s *Spinner) Success(msg string) {
 	s.Stop()
-	fmt.Printf("%s %s\n", s.theme.Icons.Success, s.theme.Success(msg))
+	fmt.Printf("%s %s\n", s.theme.Icons.SuccessIcon, s.theme.Success(msg))
 }
 
 // Error stops the spinner with an error message
 func (s *Spinner) Error(msg string) {
 	s.Stop()
-	fmt.Printf("%s %s\n", s.theme.Icons.Error, s.theme.Error(msg))
+	fmt.Printf("%s %s\n", s.theme.Icons.ErrorIcon, s.theme.Error(msg))
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -580,7 +584,7 @@ func (p *Printer) Confirm(prompt string, defaultYes bool) bool {
 		suffix = " [y/N]: "
 	}
 	
-	fmt.Printf("%s %s%s", th.Icons.Question, prompt, suffix)
+	fmt.Printf("%s %s%s", th.Icons.QuestionIcon, prompt, suffix)
 	
 	reader := bufio.NewReader(os.Stdin)
 	response, _ := reader.ReadString('\n')
@@ -600,7 +604,7 @@ func (p *Printer) Select(prompt string, options []string) (int, string) {
 	fmt.Printf("\n%s %s\n", th.Icons.Info, th.Bold(prompt))
 	
 	for i, opt := range options {
-		fmt.Printf("  %s%d.%s %s\n", th.Dim, i+1, th.Reset, opt)
+		fmt.Printf("  %s%d.%s %s\n", th.Dim(""), i+1, th.Reset(), opt)
 	}
 	
 	fmt.Print("\nEnter number: ")

@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -691,7 +690,7 @@ func (g *Generator) generateHTMLReport(report *Report) string {
 </head>
 <body>
     <div class="container">
-        <h1>🏰 Azath Compliance Report</h1>
+        <h1>Azath Compliance Report</h1>
         <p><strong>` + report.Name + `</strong></p>
         <p>Report ID: ` + report.ID + `<br>
         Period: ` + report.PeriodStart.Format("2006-01-02") + ` to ` + report.PeriodEnd.Format("2006-01-02") + `<br>

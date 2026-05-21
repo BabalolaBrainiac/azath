@@ -3,14 +3,19 @@ package cloud
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"time"
 
-	"github.com/azathsh/azath/internal/features"
+	"github.com/azathsh/azath/internal/tier"
 )
+
+// errKeychainUnavailable is returned when OS keychain integration is absent.
+// The caller falls back to the encrypted credentials file.
+var errKeychainUnavailable = errors.New("OS keychain integration requires the Pro build")
 
 // TokenStore handles secure storage of authentication tokens
 type TokenStore struct {
@@ -34,8 +39,8 @@ func (t *TokenData) IsExpired() bool {
 }
 
 // GetTier returns the user's tier
-func (t *TokenData) GetTier() features.Tier {
-	return features.TierFromString(t.Tier)
+func (t *TokenData) GetTier() tier.Tier {
+	return tier.ParseTier(t.Tier)
 }
 
 // NewTokenStore creates a new token store
@@ -144,37 +149,33 @@ func (s *TokenStore) Delete() error {
 
 // Exists checks if credentials exist
 func (s *TokenStore) Exists() bool {
-	if _, err := s.Load(); err != nil || s.loadFromKeychain() == nil {
-		return false
-	}
-	return true
+	_, err := s.Load()
+	return err == nil
 }
 
-// saveToKeychain attempts to save to OS-specific secure storage
-func (s *TokenStore) saveToKeychain(data *TokenData) error {
-	// This is a placeholder - in production would use:
-	// - macOS: github.com/keybase/go-keychain or osascript
-	// - Windows: github.com/danieljoos/wincred
-	// - Linux: github.com/zalando/go-keyring
-	return fmt.Errorf("keychain not implemented")
+// saveToKeychain attempts to save to OS-specific secure storage.
+// OS keychain integration (go-keyring / go-keychain / wincred) is wired in the Pro build.
+// This build falls back to the encrypted-file path in Save().
+func (s *TokenStore) saveToKeychain(_ *TokenData) error {
+	return errKeychainUnavailable
 }
 
-// loadFromKeychain attempts to load from OS-specific secure storage
+// loadFromKeychain attempts to load from OS-specific secure storage.
+// Returns errKeychainUnavailable when native keychain support is absent;
+// the caller falls back to the encrypted credentials file.
 func (s *TokenStore) loadFromKeychain() (*TokenData, error) {
-	// Placeholder - would use OS-specific keychain APIs
-	return nil, fmt.Errorf("keychain not implemented")
+	return nil, errKeychainUnavailable
 }
 
-// deleteFromKeychain removes from OS-specific secure storage
-func (s *TokenStore) deleteFromKeychain() {
-	// Placeholder - would use OS-specific keychain APIs
-}
+// deleteFromKeychain removes credentials from OS-specific secure storage.
+// No-op when native keychain support is absent.
+func (s *TokenStore) deleteFromKeychain() {}
 
 // AuthState represents the current authentication state
 type AuthState struct {
 	LoggedIn  bool
 	Email     string
-	Tier      features.Tier
+	Tier      tier.Tier
 	ExpiresIn time.Duration
 	IsExpired bool
 }
@@ -215,9 +216,6 @@ func Logout() error {
 	if err := store.Delete(); err != nil {
 		return err
 	}
-
-	// Also clear global client
-	ClearClient()
 
 	return nil
 }

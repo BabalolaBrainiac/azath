@@ -935,16 +935,19 @@ func (a *AWSCredentialRevoker) ValidateCredentials() error {
 }
 
 func (a *AWSCredentialRevoker) Revoke(ctx context.Context, task *RemediationTask) (*RevocationResult, error) {
-	// AWS keys can be deactivated via IAM API
-	// This is a placeholder - actual implementation would use AWS SDK
+	// AWS IAM key deactivation via the AWS SDK is deferred to v0.6.
+	// Manual revocation: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html
+	// The caller should surface RequiresManual=true to prompt the operator.
 	return &RevocationResult{
-		Success:      true,
-		RevokedAt:    time.Now().UTC(),
-		RevocationID: fmt.Sprintf("aws-revoke-%s", task.ID),
-		Message:      "AWS access key deactivated",
+		Success:        false,
+		RevokedAt:      time.Now().UTC(),
+		RevocationID:   fmt.Sprintf("aws-revoke-%s", task.ID),
+		Message:        "AWS access key requires manual deactivation via the IAM console",
+		RequiresManual: true,
 		Metadata: map[string]interface{}{
-			"action": "deactivate_access_key",
-			"key_id": "extracted_from_finding",
+			"action":       "manual_deactivation_required",
+			"console_url":  "https://console.aws.amazon.com/iam/home#/security_credentials",
+			"docs_url":     "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html",
 		},
 	}, nil
 }

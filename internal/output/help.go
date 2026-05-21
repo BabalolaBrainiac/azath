@@ -33,6 +33,27 @@ func NewHelpFormatter() *HelpFormatter {
 	}
 }
 
+// Banner represents a welcome banner
+type Banner struct {
+	Theme *theme.DesignSystem
+}
+
+// NewBannerWithTheme creates a new banner with the given theme
+func NewBannerWithTheme(t *theme.DesignSystem) *Banner {
+	return &Banner{Theme: t}
+}
+
+// Welcome returns the welcome banner text
+func (b *Banner) Welcome(version string) string {
+	var sb strings.Builder
+	t := b.Theme
+	sb.WriteString("\n")
+	sb.WriteString(t.PrimaryBold("Azath"))
+	sb.WriteString(t.Dim(" v" + version))
+	sb.WriteString("\n\n")
+	return sb.String()
+}
+
 // CommandInfo holds information about a command
 type CommandInfo struct {
 	Name        string
@@ -217,7 +238,7 @@ func (h *HelpFormatter) printFlags(flags []FlagInfo) {
 		if f.Default != "" {
 			fmt.Printf("    %sDefault: %s%s\n",
 				strings.Repeat(" ", maxLen+2),
-				t.Dim,
+				t.Dim(""),
 				f.Default)
 		}
 	}

@@ -12,6 +12,7 @@ import (
 
 // Finding represents a detected secret in a file
 type Finding struct {
+	ID          string
 	File        string
 	Line        int
 	Pattern     string
@@ -268,7 +269,7 @@ func redact(match string) string {
 
 // PrintFindings displays detected secrets in a formatted way
 func PrintFindings(findings []Finding) {
-	fmt.Println("🚨 \033[1;31mSecrets Detected:\033[0m")
+	fmt.Println("[!] \033[1;31mSecrets Detected:\033[0m")
 	fmt.Println(strings.Repeat("─", 60))
 
 	for i, f := range findings {
@@ -375,11 +376,11 @@ func PrintFindingsGrouped(findings []Finding) {
 	
 	title := "AZATH SCAN RESULTS"
 	padding := (width - 2 - len(title) - 4) / 2 // 4 for icon
-	fmt.Printf("%s%s%s  🔒 %s%s%s%s%s\n", Purple, Vertical, Reset, PurpleBold, title, Reset, strings.Repeat(" ", width-2-len(title)-4-padding), Purple+Vertical+Reset)
+	fmt.Printf("%s%s%s  [] %s%s%s%s%s\n", Purple, Vertical, Reset, PurpleBold, title, Reset, strings.Repeat(" ", width-2-len(title)-4-padding), Purple+Vertical+Reset)
 	
 	// Severity summary bar
 	fmt.Printf("%s%s%s\n", Purple, VertLeft+strings.Repeat(Horizontal, width-2)+VertRight, Reset)
-	summaryLine := fmt.Sprintf("  %s● %d critical%s  %s● %d high%s  %s● %d medium%s  %s● %d info%s",
+	summaryLine := fmt.Sprintf("  %s* %d critical%s  %s* %d high%s  %s* %d medium%s  %s* %d info%s",
 		Red, critical, Reset,
 		Orange, high, Reset,
 		Yellow, medium, Reset,
@@ -507,20 +508,20 @@ func getSeverityStyle(pattern string) (string, string) {
 
 	for _, c := range critical {
 		if strings.Contains(pattern, c) {
-			return "☠️ ", HoodRed // Hood's touch
+			return "x ", HoodRed // Hood's touch
 		}
 	}
 	for _, h := range high {
 		if strings.Contains(pattern, h) {
-			return "⚔️ ", HoodCrimson // Battle danger
+			return "/ ", HoodCrimson // Battle danger
 		}
 	}
 	for _, m := range medium {
 		if strings.Contains(pattern, m) {
-			return "🔱", DaruAmber // Trident
+			return "Y", DaruAmber // Trident
 		}
 	}
-	return "📜", DaruGold // Ancient scroll
+	return "~", DaruGold // Ancient scroll
 }
 
 // getSeverityColor returns ANSI color based on pattern type (legacy)

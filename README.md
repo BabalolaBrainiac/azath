@@ -40,16 +40,16 @@ azath scan
 
 ### Deep scan entire directory
 ```bash
-azath scan-all                    # Scan current directory
-azath scan-all ./src              # Scan specific directory
-azath scan-all --hidden           # Include hidden files
-azath scan-all --depth 3          # Limit depth
+azath scan-all # Scan current directory
+azath scan-all ./src # Scan specific directory
+azath scan-all --hidden # Include hidden files
+azath scan-all --depth 3 # Limit depth
 ```
 
 ### Check specific file or directory
 ```bash
-azath check config.json           # Single file
-azath check ./secrets             # Directory
+azath check config.json # Single file
+azath check ./secrets # Directory
 ```
 
 ## What It Detects
@@ -71,24 +71,24 @@ azath check ./secrets             # Directory
 
 ```
 Deep scanning: ./myproject
-────────────────────────────────────────────────────────────
+
 
 Secrets Detected:
 
 config/database.yml
-────────────────────────────────────────────────────────────
-  Password Assignment      pass...123!:11
-  PostgreSQL Connection    post...yapp:6
+
+ Password Assignment pass...123!:11
+ PostgreSQL Connection post...yapp:6
 
 .env.production
-────────────────────────────────────────────────────────────
-  Sensitive File           .env.production
-  Stripe API Key           sk_l...wxyz:8
-  GitHub Token             ghp_...7890:11
 
-════════════════════════════════════════════════════════════
+ Sensitive File .env.production
+ Stripe API Key sk_l...wxyz:8
+ GitHub Token ghp_...7890:11
+
+
 Summary: 5 finding(s) in 2 file(s)
-   Categories: Credentials(2), API Keys(2), Files(1)
+ Categories: Credentials(2), API Keys(2), Files(1)
 
 Scan completed in 8ms
 ```
@@ -100,19 +100,19 @@ Create a `.azath.yml` in your repository root:
 ```yaml
 # Files/directories to ignore
 ignore:
-  - "**/test/**"
-  - "**/*_test.go"
-  - "**/testdata/**"
+ - "**/test/**"
+ - "**/*_test.go"
+ - "**/testdata/**"
 
 # Custom patterns for your organization
 custom_patterns:
-  - name: "Internal API Key"
-    regex: "company_[a-zA-Z0-9]{32}"
-    description: "Internal company API key detected"
+ - name: "Internal API Key"
+ regex: "company_[a-zA-Z0-9]{32}"
+ description: "Internal company API key detected"
 
 # Known safe patterns to skip
 allowlist:
-  - "sk-example-key-for-documentation"
+ - "sk-example-key-for-documentation"
 ```
 
 ## Why Azath?

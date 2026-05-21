@@ -65,41 +65,42 @@ type DesignSystem struct {
 // Icons contains all icons used in the CLI
 type Icons struct {
 	// Severity icons
-	Critical  string // 🔴 / ◉
-	High      string // 🟠 / ◉
-	Medium    string // 🟡 / ○
-	Low       string // 🔵 / ○
-	InfoIcon  string // ℹ️ / ○
+	Critical  string // Critical severity indicator
+	High      string // High severity indicator
+	Medium    string // Medium severity indicator
+	Low       string // Low severity indicator
+	InfoIcon  string // Info severity indicator
 	
 	// Status icons
-	SuccessIcon   string // ✓ / ✓
-	ErrorIcon     string // ✗ / ✗
-	WarningIcon   string // ⚠️ / !
-	QuestionIcon  string // ? / ?
+	SuccessIcon   string // Success indicator
+	ErrorIcon     string // Error indicator
+	WarningIcon   string // Warning indicator
+	QuestionIcon  string // Question indicator
+	Info          string // Info bullet
 	
 	// Action icons
-	Scan      string // 🔍 / >
-	Lock      string // 🔒 / []
-	File      string // 📄 / []
-	Folder    string // 📁 / []
-	Gear      string // ⚙️ / *
-	Rocket    string // 🚀 / ->
-	Sparkles  string // ✨ / *
-	House     string // 🏰 / []
-	Eye       string // 👁️ / o
-	Stop      string // 🛑 / X
-	Key       string // 🔑 / -
-	Chain     string // ⛓️ / =
+	Scan      string // Scan indicator
+	Lock      string // Lock indicator
+	File      string // File indicator
+	Folder    string // Folder indicator
+	Gear      string // Gear indicator
+	Rocket    string // Rocket indicator
+	Sparkles  string // Sparkles indicator
+	House     string // House indicator
+	Eye       string // Eye indicator
+	Stop      string // Stop indicator
+	Key       string // Key indicator
+	Chain     string // Chain indicator
 	
 	// Malazan-themed icons
-	Azath     string // 🏰
-	Secret    string // ⛓️
-	Hood      string // ☠️
-	Sword     string // ⚔️
-	Trident   string // 🔱
-	Scroll    string // 📜
-	Warren    string // ✨
-	Moon      string // 🌑
+	Azath     string // Azath indicator
+	Secret    string // Secret indicator
+	Hood      string // Hood indicator
+	Sword     string // Sword indicator
+	Trident   string // Trident indicator
+	Scroll    string // Scroll indicator
+	Warren    string // Warren indicator
+	Moon      string // Moon indicator
 }
 
 // BoxChars contains Unicode box-drawing characters
@@ -245,35 +246,36 @@ var asciiBox = BoxChars{
 
 // Unicode icons
 var unicodeIcons = Icons{
-	Critical:  "🔴",
-	High:      "🟠",
-	Medium:    "🟡",
-	Low:       "🔵",
-	InfoIcon:  "ℹ️",
-	SuccessIcon:   "✓",
-	ErrorIcon:     "✗",
-	WarningIcon:   "⚠️",
+	Critical:  "!",
+	High:      "!",
+	Medium:    "i",
+	Low:       "i",
+	InfoIcon:  "i",
+	Info:      "i",
+	SuccessIcon:   "OK",
+	ErrorIcon:     "FAIL",
+	WarningIcon:   "!",
 	QuestionIcon:  "?",
-	Scan:      "🔍",
-	Lock:      "🔒",
-	File:      "📄",
-	Folder:    "📁",
-	Gear:      "⚙️",
-	Rocket:    "🚀",
-	Sparkles:  "✨",
-	House:     "🏰",
-	Eye:       "👁️",
-	Stop:      "🛑",
-	Key:       "🔑",
-	Chain:     "⛓️",
-	Azath:     "🏰",
-	Secret:    "⛓️",
-	Hood:      "☠️",
-	Sword:     "⚔️",
-	Trident:   "🔱",
-	Scroll:    "📜",
-	Warren:    "✨",
-	Moon:      "🌑",
+	Scan:      ">",
+	Lock:      "[]",
+	File:      "[]",
+	Folder:    "[]",
+	Gear:      "*",
+	Rocket:    "->",
+	Sparkles:  "*",
+	House:     "[]",
+	Eye:       "o",
+	Stop:      "X",
+	Key:       "-",
+	Chain:     "=",
+	Azath:     "[]",
+	Secret:    "=",
+	Hood:      "x",
+	Sword:     "/",
+	Trident:   "Y",
+	Scroll:    "~",
+	Warren:    "*",
+	Moon:      "O",
 }
 
 // ASCII icons (fallback)
@@ -283,8 +285,9 @@ var asciiIcons = Icons{
 	Medium:    "i",
 	Low:       "i",
 	InfoIcon:  "i",
-	SuccessIcon:   "v",
-	ErrorIcon:     "x",
+	Info:      "i",
+	SuccessIcon:   "OK",
+	ErrorIcon:     "FAIL",
 	WarningIcon:   "!",
 	QuestionIcon:  "?",
 	Scan:      ">",
@@ -436,6 +439,10 @@ func (ds *DesignSystem) NeutralText(text string) string {
 
 func (ds *DesignSystem) Muted(text string) string {
 	return ds.colorize(ds.MutedColor, text)
+}
+
+func (ds *DesignSystem) Dim(text string) string {
+	return ds.colorize(ds.DimColor, text)
 }
 
 func (ds *DesignSystem) DimText(text string) string {

@@ -1,6 +1,6 @@
 # Homebrew Tap for Azath
 
-🏰 [Azath](https://azath.sh) - Protect your secrets from leaking into git
+ [Azath](https://azath.sh) - Protect your secrets from leaking into git
 
 This is the official Homebrew tap for Azath, a pre-commit secret scanner that protects your API keys, tokens, and credentials from accidentally being committed to git.
 
@@ -29,12 +29,12 @@ brew untap azathsh/azath
 
 ## Features
 
-- 🔍 **40+ Secret Patterns** - Detects API keys, tokens, passwords, and more
-- ⚡ **High Performance** - Parallel scanning with entropy detection
-- 🔧 **Git Integration** - Pre-commit hooks to catch secrets before commit
-- 👁️ **Watch Mode** - Real-time file monitoring for AI coding assistants
-- 🐳 **Docker Support** - Run in containers without local installation
-- 🔒 **Security First** - All releases signed with Cosign
+- **40+ Secret Patterns** - Detects API keys, tokens, passwords, and more
+- **High Performance** - Parallel scanning with entropy detection
+- **Git Integration** - Pre-commit hooks to catch secrets before commit
+- **Watch Mode** - Real-time file monitoring for AI coding assistants
+- **Docker Support** - Run in containers without local installation
+- **Security First** - All releases signed with Cosign
 
 ## Quick Start
 
@@ -56,10 +56,10 @@ azath --help
 
 | Platform | Architecture | Status |
 |----------|-------------|--------|
-| macOS    | Intel (amd64) | ✅ Supported |
-| macOS    | Apple Silicon (arm64) | ✅ Supported |
-| Linux    | x86_64 (amd64) | ✅ Supported |
-| Linux    | ARM64 | ✅ Supported |
+| macOS | Intel (amd64) | Supported |
+| macOS | Apple Silicon (arm64) | Supported |
+| Linux | x86_64 (amd64) | Supported |
+| Linux | ARM64 | Supported |
 
 ## Documentation
 
@@ -82,6 +82,6 @@ MIT License - see [LICENSE](https://github.com/azathsh/azath/blob/main/LICENSE) 
 
 ## Support
 
-- 🐛 [Issue Tracker](https://github.com/azathsh/azath/issues)
-- 💬 [Discussions](https://github.com/azathsh/azath/discussions)
-- 📧 [Security Issues](mailto:security@azath.sh)
+- [Issue Tracker](https://github.com/azathsh/azath/issues)
+- [Discussions](https://github.com/azathsh/azath/discussions)
+- [Security Issues](mailto:security@azath.sh)

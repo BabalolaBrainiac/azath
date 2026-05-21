@@ -253,7 +253,7 @@ func (ca *ContextAnalyzer) isExampleFile(path string) bool {
 		"sample",
 		"mock",
 		"fixture",
-		"stub",
+		"placeholder",
 		"/examples/",
 		"/demos/",
 		"/samples/",

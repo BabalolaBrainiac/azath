@@ -76,11 +76,11 @@ func handleScan(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallTool
 
 	// Format results as text for Claude
 	if len(findings) == 0 {
-		return mcp.NewToolResultText("✅ No secrets found in " + absPath), nil
+		return mcp.NewToolResultText("[OK] No secrets found in " + absPath), nil
 	}
 
 	stats := deepScanner.GetStats()
-	summary := fmt.Sprintf("🔒 Found %d secrets in %d files (scanned %d files)\n\n", 
+	summary := fmt.Sprintf("Found %d secrets in %d files (scanned %d files)\n\n",
 		len(findings), stats.FilesWithIssues, stats.TotalFiles)
 
 	for _, f := range findings {
@@ -144,10 +144,10 @@ func handleCheck(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToo
 	}
 
 	if len(findings) == 0 {
-		return mcp.NewToolResultText("✅ No secrets found in " + absPath), nil
+		return mcp.NewToolResultText("[OK] No secrets found in " + absPath), nil
 	}
 
-	summary := fmt.Sprintf("🔒 Found %d secrets in %s\n\n", len(findings), absPath)
+	summary := fmt.Sprintf("Found %d secrets in %s\n\n", len(findings), absPath)
 	for _, f := range findings {
 		summary += fmt.Sprintf("- [%s] %s (Line %d): %s\n", scanner.GetSeverityLevel(f.Pattern), f.Pattern, f.Line, f.Match)
 	}

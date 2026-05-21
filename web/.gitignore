@@ -39,3 +39,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# OpenNext / Wrangler
+.open-next/
+.wrangler/
+.dev.vars
+wrangler.jsonc.local
+
+# Test results
+playwright-report/
+test-results/
