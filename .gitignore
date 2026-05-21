@@ -75,6 +75,10 @@ profile.out
 .wrangler/
 .dev.vars
 **/wrangler.jsonc.local
+# Production wrangler.jsonc holds env-specific D1/KV IDs; commit only .example
+workers/license-api/wrangler.jsonc
+workers/*/node_modules/
+workers/*/dist/
 
 # CircleCI local
 .circleci/local.env

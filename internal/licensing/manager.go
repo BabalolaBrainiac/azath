@@ -22,10 +22,11 @@
 package licensing
 
 import (
-	_ "embed"
+	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/x509"
+	_ "embed"
 	"encoding/base64"
 	"encoding/pem"
 	"errors"
@@ -287,6 +288,10 @@ type Manager struct {
 	// publicKey is the Ed25519 public key used for offline signature verification.
 	// Defaults to the key embedded in pubkey.pem.
 	publicKey ed25519.PublicKey
+
+	// licenseAPIURL overrides the default https://api.azath.sh endpoint.
+	// When empty, AZATH_LICENSE_API_URL or DefaultLicenseAPIURL is used.
+	licenseAPIURL string
 }
 
 // LicenseStatus represents the current license state
@@ -354,6 +359,14 @@ func WithPublicKey(key ed25519.PublicKey) ManagerOption {
 	}
 }
 
+// WithLicenseAPIURL overrides the URL the online validator points at.
+// When empty, AZATH_LICENSE_API_URL or DefaultLicenseAPIURL is used.
+func WithLicenseAPIURL(url string) ManagerOption {
+	return func(m *Manager) {
+		m.licenseAPIURL = url
+	}
+}
+
 // WithGracePeriod sets the grace period after expiry
 func WithGracePeriod(d time.Duration) ManagerOption {
 	return func(m *Manager) {
@@ -396,6 +409,7 @@ func NewManager(opts ...ManagerOption) *Manager {
 	if m.validator == nil {
 		m.validator = &defaultValidator{
 			publicKey: m.publicKey,
+			online:    newOnlineValidator(m.licenseAPIURL),
 		}
 	}
 
@@ -634,6 +648,7 @@ func typeToTier(t LicenseType) tier.Tier {
 
 type defaultValidator struct {
 	publicKey ed25519.PublicKey
+	online    *onlineValidator
 }
 
 func (v *defaultValidator) Validate(license *License, mode ValidationMode) error {
@@ -641,18 +656,28 @@ func (v *defaultValidator) Validate(license *License, mode ValidationMode) error
 		return fmt.Errorf("license is nil")
 	}
 
-	// Always perform local validation first
+	// Always perform local validation first.
 	if err := v.validateOffline(license); err != nil {
 		return err
 	}
 
-	// If online mode requested, also validate with server
-	if mode == ValidationModeOnline || mode == ValidationModeAuto {
-		// DEFERRED(PR #3): Implement online validation with license server.
-		// For now, offline cryptographic validation is sufficient.
+	if mode == ValidationModeOffline || v.online == nil {
+		return nil
 	}
 
-	return nil
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := v.online.validateOnline(ctx, license)
+	if err == nil {
+		return nil
+	}
+	// In Auto mode, transport-level failures fall back to the offline result
+	// we already established above. The user is intentionally allowed to keep
+	// working offline; only a definitive server rejection blocks them.
+	if mode == ValidationModeAuto && IsOnlineUnreachable(err) {
+		return nil
+	}
+	return err
 }
 
 func (v *defaultValidator) validateOffline(license *License) error {

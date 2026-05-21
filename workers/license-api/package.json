@@ -1,0 +1,18 @@
+{
+  "name": "@azath/license-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "migrations:apply": "wrangler d1 migrations apply LICENSES_DB --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.6.0",
+    "@cloudflare/workers-types": "^4.20250501.0",
+    "typescript": "^5.5.0",
+    "vitest": "~2.1.0",
+    "wrangler": "^4.0.0"
+  }
+}

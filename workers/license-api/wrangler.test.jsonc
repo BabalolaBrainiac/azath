@@ -1,0 +1,26 @@
+// Test-only wrangler config. Uses local D1 + KV (no real Cloudflare IDs needed —
+// miniflare provisions in-memory bindings during vitest runs).
+{
+  "name": "azath-license-api-test",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "ENVIRONMENT": "dev",
+    "ADMIN_API_TOKEN": "test-admin-token"
+  },
+  "d1_databases": [
+    {
+      "binding": "LICENSES_DB",
+      "database_name": "test-licenses",
+      "database_id": "test-licenses-id",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "RATE_LIMIT_KV",
+      "id": "test-rate-limit-id"
+    }
+  ]
+}

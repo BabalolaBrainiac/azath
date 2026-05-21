@@ -1,0 +1,32 @@
+// Copy to wrangler.jsonc and fill in IDs from `terraform output` in opeyemi/infra:
+//   d1_licenses_id     -> d1_databases[0].database_id
+//   kv_rate_limit_id   -> kv_namespaces[0].id
+//
+// Secrets are set via `wrangler secret put` in CCI, never committed:
+//   wrangler secret put LICENSE_SIGNING_KEY
+//   wrangler secret put ADMIN_API_TOKEN
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "azath-license-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "vars": {
+    "ENVIRONMENT": "production"
+  },
+  "d1_databases": [
+    {
+      "binding": "LICENSES_DB",
+      "database_name": "azath-prod-d1-licenses",
+      "database_id": "<D1_LICENSES_ID>",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "RATE_LIMIT_KV",
+      "id": "<KV_RATE_LIMIT_ID>"
+    }
+  ]
+}
