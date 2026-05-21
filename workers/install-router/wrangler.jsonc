@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "azath-install-router",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "r2_buckets": [
+    { "binding": "BINARIES_BUCKET", "bucket_name": "azath-binaries" }
+  ],
+  "vars": {
+    "ENVIRONMENT": "production",
+    "GITHUB_REPO": "BabalolaBrainiac/azath"
+  }
+}

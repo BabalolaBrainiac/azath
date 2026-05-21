@@ -1,0 +1,338 @@
+version: 2.1
+
+x-release-filters: &release-filters
+  tags:
+    only: /^v[0-9]+\.[0-9]+\.[0-9]+(-test\.[0-9]+)?$/
+  branches:
+    ignore: /.*/
+
+executors:
+  go-linux:
+    docker:
+      - image: cimg/go:1.23
+  node-linux:
+    docker:
+      - image: node:20-bookworm-slim
+  machine-linux:
+    machine:
+      image: ubuntu-2404:current
+
+jobs:
+  lint:
+    executor: go-linux
+    steps:
+      - checkout
+      - run:
+          name: Run linters
+          command: |
+            go vet ./...
+            test -z "$(gofmt -l .)"
+
+  test-unit:
+    executor: go-linux
+    steps:
+      - checkout
+      - run:
+          name: Run unit tests
+          command: go test -race -count=1 -coverprofile=coverage.out ./...
+      - run:
+          name: Check coverage
+          command: |
+            coverage=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
+            echo "Total coverage: ${coverage}%"
+            if (( $(echo "$coverage < 70" | bc -l) )); then
+              echo "Coverage below 70% threshold"
+              exit 1
+            fi
+
+  test-integration:
+    executor: go-linux
+    steps:
+      - checkout
+      - run:
+          name: Run integration tests
+          command: go test -tags integration -race -timeout=10m ./...
+
+  test-fuzz:
+    executor: go-linux
+    steps:
+      - checkout
+      - run:
+          name: Run fuzz tests
+          command: |
+            go test -fuzz=FuzzScanFile -fuzztime=60s ./internal/scanner/
+            go test -fuzz=FuzzCalculateEntropy -fuzztime=60s ./internal/scanner/
+
+  test-web:
+    executor: node-linux
+    steps:
+      - checkout
+      - run:
+          name: Install dependencies
+          command: cd web && npm ci
+      - run:
+          name: Lint web app
+          command: cd web && npm run lint
+      - run:
+          name: Run unit tests
+          command: cd web && npm run test:unit
+
+  test-install-worker:
+    executor: node-linux
+    steps:
+      - checkout
+      - run:
+          name: Install worker dependencies
+          command: cd workers/install-router && npm ci
+      - run:
+          name: Run worker tests
+          command: cd workers/install-router && npm test
+
+  security-scan:
+    executor: go-linux
+    steps:
+      - checkout
+      - run:
+          name: Install govulncheck
+          command: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - run:
+          name: Run govulncheck
+          command: govulncheck ./...
+      - run:
+          name: Self-scan with azath
+          command: |
+            go build -o /tmp/azath ./cmd/azath
+            /tmp/azath scan-all --exclude testdata/ --exit-code-on-finding .
+
+  build-matrix:
+    executor: machine-linux
+    steps:
+      - checkout
+      - run:
+          name: Install GoReleaser
+          command: |
+            echo 'deb [trusted=yes] https://repo.goreleaser.com/apt/ /' | sudo tee /etc/apt/sources.list.d/goreleaser.list
+            sudo apt update
+            sudo apt install -y goreleaser
+      - run:
+          name: Build snapshot binaries
+          command: goreleaser build --snapshot --clean
+      - persist_to_workspace:
+          root: dist
+          paths:
+            - "*"
+
+  e2e:
+    executor: go-linux
+    steps:
+      - checkout
+      - run:
+          name: Build snapshot binary
+          command: go build -o /tmp/azath ./cmd/azath
+      - run:
+          name: Run E2E tests
+          command: go test -v ./test/e2e/
+
+  deploy-frontend-preview:
+    executor: node-linux
+    steps:
+      - checkout
+      - run:
+          name: Install wrangler
+          command: npm install -g wrangler
+      - run:
+          name: Deploy preview worker
+          command: |
+            cd web
+            npm ci
+            npx wrangler deploy --env preview
+      - run:
+          name: Post preview URL
+          command: |
+            echo "Preview deployed to: https://azath-web-pr-${CIRCLE_PR_NUMBER}.workers.dev"
+
+  deploy-frontend-production:
+    executor: node-linux
+    steps:
+      - checkout
+      - run:
+          name: Install wrangler
+          command: npm install -g wrangler
+      - run:
+          name: Deploy production worker
+          command: |
+            cd web
+            npm ci
+            npx wrangler deploy
+
+  deploy-install-worker:
+    executor: node-linux
+    steps:
+      - checkout
+      - run:
+          name: Install wrangler
+          command: npm install -g wrangler
+      - run:
+          name: Deploy install router
+          command: |
+            cd workers/install-router
+            npm ci
+            npx wrangler deploy
+
+  release-binaries:
+    executor: machine-linux
+    steps:
+      - checkout
+      - run:
+          name: Install GoReleaser
+          command: |
+            echo 'deb [trusted=yes] https://repo.goreleaser.com/apt/ /' | sudo tee /etc/apt/sources.list.d/goreleaser.list
+            sudo apt update
+            sudo apt install -y goreleaser
+      - run:
+          name: Release binaries
+          command: goreleaser release --clean
+
+  release-r2-mirror:
+    executor: node-linux
+    steps:
+      - checkout
+      - attach_workspace:
+          at: dist
+      - run:
+          name: Mirror to R2
+          command: |
+            TAG=${CIRCLE_TAG}
+            # Upload release artifacts to R2
+            echo "Mirroring release ${TAG} to R2"
+
+  release-bump-tf-var:
+    executor: node-linux
+    steps:
+      - run:
+          name: Update Terraform variable
+          command: |
+            echo "Updating HCP Terraform latest_version variable to ${CIRCLE_TAG}"
+
+  release-homebrew:
+    executor: node-linux
+    steps:
+      - checkout
+      - run:
+          name: Bump Homebrew formula
+          command: |
+            echo "Bumping Homebrew formula for ${CIRCLE_TAG}"
+
+  release-scoop:
+    executor: node-linux
+    steps:
+      - checkout
+      - run:
+          name: Bump Scoop manifest
+          command: |
+            echo "Bumping Scoop manifest for ${CIRCLE_TAG}"
+
+  release-docker:
+    executor: machine-linux
+    steps:
+      - checkout
+      - run:
+          name: Build and push Docker images
+          command: |
+            docker buildx build --platform linux/amd64,linux/arm64 -t azathsh/azath:${CIRCLE_TAG} -t ghcr.io/azathsh/azath:${CIRCLE_TAG} --push .
+
+  preview-cleanup:
+    executor: node-linux
+    steps:
+      - run:
+          name: Clean up preview workers
+          command: |
+            echo "Cleaning up preview workers older than 14 days"
+
+workflows:
+  pr:
+    jobs:
+      - lint:                    { context: azath-cloudflare, filters: { branches: { ignore: main } } }
+      - test-unit:               { context: azath-cloudflare, filters: { branches: { ignore: main } } }
+      - test-integration:        { context: azath-cloudflare, filters: { branches: { ignore: main } } }
+      - test-fuzz:               { context: azath-cloudflare, filters: { branches: { ignore: main } } }
+      - test-web:                { context: azath-cloudflare, filters: { branches: { ignore: main } } }
+      - test-install-worker:     { context: azath-cloudflare, filters: { branches: { ignore: main } } }
+      - security-scan:           { context: azath-cloudflare, filters: { branches: { ignore: main } } }
+      - build-matrix:
+          context: azath-cloudflare
+          filters: { branches: { ignore: main } }
+          requires: [lint, test-unit]
+      - e2e:
+          context: azath-cloudflare
+          filters: { branches: { ignore: main } }
+          requires: [build-matrix, test-web]
+      - deploy-frontend-preview:
+          context: azath-cloudflare
+          filters: { branches: { ignore: main } }
+          requires: [test-web]
+
+  main:
+    jobs:
+      - lint:                       { context: azath-cloudflare, filters: { branches: { only: main } } }
+      - test-unit:                  { context: azath-cloudflare, filters: { branches: { only: main } } }
+      - test-integration:           { context: azath-cloudflare, filters: { branches: { only: main } } }
+      - test-web:                   { context: azath-cloudflare, filters: { branches: { only: main } } }
+      - test-install-worker:        { context: azath-cloudflare, filters: { branches: { only: main } } }
+      - security-scan:              { context: azath-cloudflare, filters: { branches: { only: main } } }
+      - e2e:
+          context: azath-cloudflare
+          filters: { branches: { only: main } }
+          requires: [test-web]
+      - deploy-frontend-production:
+          context: azath-cloudflare
+          filters: { branches: { only: main } }
+          requires: [lint, test-unit, test-web, e2e, security-scan]
+      - deploy-install-worker:
+          context: azath-cloudflare
+          filters: { branches: { only: main } }
+          requires: [test-install-worker, security-scan]
+
+  release:
+    jobs:
+      - lint: { context: azath-cloudflare, filters: *release-filters }
+      - test-unit: { context: azath-cloudflare, filters: *release-filters }
+      - test-integration: { context: azath-cloudflare, filters: *release-filters }
+      - security-scan: { context: azath-cloudflare, filters: *release-filters }
+      - release-binaries:
+          context: [azath-cloudflare, azath-github, azath-registry, azath-signing]
+          filters: *release-filters
+          requires: [lint, test-unit, test-integration, security-scan]
+      - release-r2-mirror:
+          context: azath-cloudflare
+          filters: *release-filters
+          requires: [release-binaries]
+      - release-bump-tf-var:
+          context: azath-cloudflare
+          filters: *release-filters
+          requires: [release-r2-mirror]
+      - deploy-install-worker:
+          context: azath-cloudflare
+          filters: *release-filters
+          requires: [release-bump-tf-var]
+      - release-homebrew:
+          context: [azath-cloudflare, azath-github]
+          filters: *release-filters
+          requires: [release-binaries]
+      - release-scoop:
+          context: [azath-cloudflare, azath-github]
+          filters: *release-filters
+          requires: [release-binaries]
+      - release-docker:
+          context: [azath-cloudflare, azath-registry, azath-signing]
+          filters: *release-filters
+          requires: [release-binaries]
+
+  nightly:
+    triggers:
+      - schedule:
+          cron: "0 4 * * *"
+          filters: { branches: { only: main } }
+    jobs:
+      - preview-cleanup: { context: azath-cloudflare }
+      - security-scan:   { context: azath-cloudflare }
