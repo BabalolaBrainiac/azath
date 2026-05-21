@@ -15,80 +15,80 @@ import (
 
 // Watcher monitors files for secrets in real-time with performance optimizations
 type Watcher struct {
-	fsWatcher     *fsnotify.Watcher
-	config        WatcherConfig
-	debounceTime  time.Duration
+	fsWatcher *fsnotify.Watcher
+	config WatcherConfig
+	debounceTime time.Duration
 
 	// Debounce tracking
-	pending   map[string]time.Time
+	pending map[string]time.Time
 	pendingMu sync.Mutex
 
 	// Rate limiting
-	lastScan     time.Time
-	scanCount    int64
-	rateLimitMu  sync.Mutex
+	lastScan time.Time
+	scanCount int64
+	rateLimitMu sync.Mutex
 
 	// Stats (using atomic for performance)
 	filesScanned int64
 	secretsFound int64
-	alertsShown  int64
+	alertsShown int64
 	filesSkipped int64
 
 	// Control
-	done      chan struct{}
+	done chan struct{}
 	alertChan chan Alert
-	paused    atomic.Bool
+	paused atomic.Bool
 }
 
 // Alert represents a real-time secret detection alert
 type Alert struct {
 	Timestamp time.Time
-	File      string
-	Findings  []scanner.Finding
-	IsNew     bool
+	File string
+	Findings []scanner.Finding
+	IsNew bool
 }
 
 // WatcherConfig configures the watcher with performance options
 type WatcherConfig struct {
 	// Timing
-	DebounceMs    int  // Debounce time in milliseconds
-	RateLimitMs   int  // Minimum time between scans (0 = no limit)
-	IdleAfterMs   int  // Enter idle mode after this time with no changes
-	BatchSize     int  // Max files to scan in one batch
+	DebounceMs int // Debounce time in milliseconds
+	RateLimitMs int // Minimum time between scans (0 = no limit)
+	IdleAfterMs int // Enter idle mode after this time with no changes
+	BatchSize int // Max files to scan in one batch
 
 	// Filtering
-	ExcludeDirs      []string // Directories to skip
-	IncludeHidden    bool     // Include hidden files/dirs
-	IncludeExts      []string // Only watch these extensions (empty = all)
-	ExcludeExts      []string // Skip these extensions
-	WatchConfigOnly  bool     // Only watch config files (.env, .yaml, .json, etc.)
+	ExcludeDirs []string // Directories to skip
+	IncludeHidden bool // Include hidden files/dirs
+	IncludeExts []string // Only watch these extensions (empty = all)
+	ExcludeExts []string // Skip these extensions
+	WatchConfigOnly bool // Only watch config files (.env, .yaml, .json, etc.)
 
 	// Performance
-	Verbose          bool
-	LowResourceMode  bool // Reduce CPU usage at cost of latency
-	MaxFileSize      int64 // Skip files larger than this (bytes)
+	Verbose bool
+	LowResourceMode bool // Reduce CPU usage at cost of latency
+	MaxFileSize int64 // Skip files larger than this (bytes)
 }
 
 // DefaultWatcherConfig returns sensible defaults optimized for workflows
 func DefaultWatcherConfig() WatcherConfig {
 	return WatcherConfig{
-		DebounceMs:  500,
+		DebounceMs: 500,
 		RateLimitMs: 100, // Max 10 scans/second
 		IdleAfterMs: 5000,
-		BatchSize:   10,
+		BatchSize: 10,
 		ExcludeDirs: []string{
 			".git", "node_modules", "vendor", ".venv", "venv",
 			"__pycache__", ".cache", "dist", "build", ".next",
 			".nuxt", "coverage", ".terraform", "target", "bin",
 			"obj", ".gradle", ".idea", ".vscode", ".vs",
 		},
-		IncludeHidden:   false,
-		IncludeExts:     []string{}, // Watch all by default
-		ExcludeExts:     []string{},
+		IncludeHidden: false,
+		IncludeExts: []string{}, // Watch all by default
+		ExcludeExts: []string{},
 		WatchConfigOnly: false,
-		Verbose:         false,
+		Verbose: false,
 		LowResourceMode: false,
-		MaxFileSize:     5 * 1024 * 1024, // 5MB
+		MaxFileSize: 5 * 1024 * 1024, // 5MB
 	}
 }
 
@@ -108,9 +108,9 @@ func ConfigOnlyWatcherConfig() WatcherConfig {
 func LowResourceWatcherConfig() WatcherConfig {
 	config := DefaultWatcherConfig()
 	config.LowResourceMode = true
-	config.DebounceMs = 1000     // 1 second debounce
-	config.RateLimitMs = 500     // Max 2 scans/second
-	config.IdleAfterMs = 10000   // Enter idle after 10 seconds
+	config.DebounceMs = 1000 // 1 second debounce
+	config.RateLimitMs = 500 // Max 2 scans/second
+	config.IdleAfterMs = 10000 // Enter idle after 10 seconds
 	config.BatchSize = 5
 	return config
 }
@@ -123,12 +123,12 @@ func New(config WatcherConfig) (*Watcher, error) {
 	}
 
 	return &Watcher{
-		fsWatcher:    fsWatcher,
-		config:       config,
+		fsWatcher: fsWatcher,
+		config: config,
 		debounceTime: time.Duration(config.DebounceMs) * time.Millisecond,
-		pending:      make(map[string]time.Time),
-		done:         make(chan struct{}),
-		alertChan:    make(chan Alert, 100),
+		pending: make(map[string]time.Time),
+		done: make(chan struct{}),
+		alertChan: make(chan Alert, 100),
 	}, nil
 }
 
@@ -152,7 +152,7 @@ func (w *Watcher) Watch(rootPath string) error {
 
 			if err := w.fsWatcher.Add(path); err != nil {
 				if w.config.Verbose {
-					fmt.Printf("⚠️  Could not watch: %s\n", path)
+					fmt.Printf(" Could not watch: %s\n", path)
 				}
 			} else {
 				dirCount++
@@ -162,7 +162,7 @@ func (w *Watcher) Watch(rootPath string) error {
 	})
 
 	if w.config.Verbose {
-		fmt.Printf("📁 Watching %d directories\n", dirCount)
+		fmt.Printf(" Watching %d directories\n", dirCount)
 	}
 
 	return err
@@ -203,7 +203,7 @@ func (w *Watcher) WatchFiles(files []string) error {
 	for dir := range dirs {
 		if err := w.fsWatcher.Add(dir); err != nil {
 			if w.config.Verbose {
-				fmt.Printf("⚠️  Could not watch: %s\n", dir)
+				fmt.Printf(" Could not watch: %s\n", dir)
 			}
 		}
 	}
@@ -380,12 +380,12 @@ func (w *Watcher) scanFile(path string) {
 
 		w.alertChan <- Alert{
 			Timestamp: time.Now(),
-			File:      path,
-			Findings:  findings,
-			IsNew:     true,
+			File: path,
+			Findings: findings,
+			IsNew: true,
 		}
 	} else if w.config.Verbose {
-		fmt.Printf("✓ %s (clean)\n", shortenPath(path))
+		fmt.Printf(" %s (clean)\n", shortenPath(path))
 	}
 }
 
@@ -405,7 +405,7 @@ func (w *Watcher) eventProcessor() {
 				return
 			}
 			if w.config.Verbose {
-				fmt.Printf("⚠️  Watch error: %v\n", err)
+				fmt.Printf(" Watch error: %v\n", err)
 			}
 		}
 	}
@@ -459,20 +459,20 @@ func (w *Watcher) displayAlert(alert Alert) {
 	const (
 		AzathPurple = "\033[38;5;135m"
 		AzathBright = "\033[38;5;177m"
-		HoodRed     = "\033[38;5;196m"
-		WarrenTeal  = "\033[38;5;37m"
-		ChainGrey   = "\033[38;5;245m"
-		Bold        = "\033[1m"
-		Reset       = "\033[0m"
+		HoodRed = "\033[38;5;196m"
+		WarrenTeal = "\033[38;5;37m"
+		ChainGrey = "\033[38;5;245m"
+		Bold = "\033[1m"
+		Reset = "\033[0m"
 	)
 
 	alertNum := atomic.AddInt64(&w.alertsShown, 1)
 
 	fmt.Println()
-	fmt.Printf("%s%s🏰 AZATH ALERT #%d%s - %s\n", AzathPurple, Bold, alertNum, Reset, alert.Timestamp.Format("15:04:05"))
-	fmt.Printf("%s%s%s\n", AzathPurple, strings.Repeat("─", 60), Reset)
-	fmt.Printf("   %s📁 File:%s %s\n", WarrenTeal, Reset, shortenPath(alert.File))
-	fmt.Printf("   %s⛓️  Secrets Trapped:%s\n", HoodRed, Reset)
+	fmt.Printf("%s%s AZATH ALERT #%d%s - %s\n", AzathPurple, Bold, alertNum, Reset, alert.Timestamp.Format("15:04:05"))
+	fmt.Printf("%s%s%s\n", AzathPurple, strings.Repeat("", 60), Reset)
+	fmt.Printf(" %s File:%s %s\n", WarrenTeal, Reset, shortenPath(alert.File))
+	fmt.Printf(" %s Secrets Trapped:%s\n", HoodRed, Reset)
 
 	for _, finding := range alert.Findings {
 		icon, color := getSeverityStyle(finding.Pattern)
@@ -480,12 +480,12 @@ func (w *Watcher) displayAlert(alert Alert) {
 		if finding.Line > 0 {
 			lineInfo = fmt.Sprintf(" %s(line %d)%s", ChainGrey, finding.Line, Reset)
 		}
-		fmt.Printf("      %s %s%s%s: %s%s\n", icon, color, finding.Pattern, Reset, finding.Match, lineInfo)
+		fmt.Printf(" %s %s%s%s: %s%s\n", icon, color, finding.Pattern, Reset, finding.Match, lineInfo)
 	}
 
 	fmt.Println()
-	fmt.Printf("   %s💡 Remove before the Azath traps it forever!%s\n", ChainGrey, Reset)
-	fmt.Printf("%s%s%s\n", AzathPurple, strings.Repeat("═", 60), Reset)
+	fmt.Printf(" %s Remove before the Azath traps it forever!%s\n", ChainGrey, Reset)
+	fmt.Printf("%s%s%s\n", AzathPurple, strings.Repeat("", 60), Reset)
 
 	// Terminal bell
 	fmt.Print("\a")
@@ -523,9 +523,9 @@ func (w *Watcher) Stats() (filesScanned, secretsFound, alertsShown, filesSkipped
 // PrintStats prints current statistics
 func (w *Watcher) PrintStats() {
 	files, secrets, alerts, skipped := w.Stats()
-	fmt.Printf("\n\033[1m📊 Session Stats:\033[0m\n")
-	fmt.Printf("   Files scanned: %d | Skipped: %d\n", files, skipped)
-	fmt.Printf("   Secrets found: %d | Alerts: %d\n", secrets, alerts)
+	fmt.Printf("\n\033[1m Session Stats:\033[0m\n")
+	fmt.Printf(" Files scanned: %d | Skipped: %d\n", files, skipped)
+	fmt.Printf(" Secrets found: %d | Alerts: %d\n", secrets, alerts)
 }
 
 // GetPendingCount returns number of files pending scan
@@ -581,10 +581,10 @@ func shortenPath(path string) string {
 // getSeverityStyle returns Malazan-themed icon and color
 func getSeverityStyle(pattern string) (string, string) {
 	const (
-		HoodRed     = "\033[38;5;196m"
+		HoodRed = "\033[38;5;196m"
 		HoodCrimson = "\033[38;5;160m"
-		DaruAmber   = "\033[38;5;208m"
-		DaruGold    = "\033[38;5;214m"
+		DaruAmber = "\033[38;5;208m"
+		DaruGold = "\033[38;5;214m"
 	)
 
 	critical := []string{"Password", "Private Key", "Secret", "Credential", "OAuth", "Webhook"}
@@ -593,18 +593,18 @@ func getSeverityStyle(pattern string) (string, string) {
 
 	for _, c := range critical {
 		if strings.Contains(pattern, c) {
-			return "☠️ ", HoodRed // Hood's touch
+			return " ", HoodRed // Hood's touch
 		}
 	}
 	for _, h := range high {
 		if strings.Contains(pattern, h) {
-			return "⚔️ ", HoodCrimson // Battle danger
+			return " ", HoodCrimson // Battle danger
 		}
 	}
 	for _, m := range medium {
 		if strings.Contains(pattern, m) {
-			return "🔱", DaruAmber // Trident
+			return "", DaruAmber // Trident
 		}
 	}
-	return "📜", DaruGold // Ancient scroll
+	return "", DaruGold // Ancient scroll
 }

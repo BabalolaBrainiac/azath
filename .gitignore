@@ -35,3 +35,53 @@ dist/
 /.env
 /.env.*
 !.env.example
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+!**/testdata/**/*.pem
+!internal/licensing/pubkey.pem
+**/*.key
+!**/testdata/**/*.key
+**/*credentials*.json
+**/*service-account*.json
+**/secrets.yml
+**/secrets.yaml
+**/secrets.json
+
+# Agent / assistant artifacts
+.claude/
+.cursor/
+.aider*
+.windsurfrules
+.continue/
+.codeium/
+.openhands/
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+.agent/
+agent-logs/
+
+# Build / coverage / profiling
+coverage.out
+coverage.html
+profile.out
+*.prof
+/bin/
+/build/
+
+# Wrangler
+.wrangler/
+.dev.vars
+**/wrangler.jsonc.local
+
+# CircleCI local
+.circleci/local.env
+
+# OpenNext
+.open-next/
+
+# Test results
+playwright-report/
+test-results/

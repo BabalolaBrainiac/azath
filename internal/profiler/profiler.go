@@ -218,15 +218,11 @@ func (m *Metric) Max() float64 {
 
 // Helper functions for float64 <-> uint64 conversion
 func mathFloat64bits(f float64) uint64 {
-	return *(*uint64)(unsafePtr(&f))
+	return *(*uint64)(unsafe.Pointer(&f))
 }
 
 func mathFloat64frombits(b uint64) float64 {
-	return *(*float64)(unsafePtr(&b))
-}
-
-func unsafePtr(p unsafe.Pointer) unsafe.Pointer {
-	return p
+	return *(*float64)(unsafe.Pointer(&b))
 }
 
 // Global profiler instance
@@ -493,7 +489,9 @@ func (p *Profiler) PrintReport() {
 		return
 	}
 
-	fmt.Println("\n=== Azath Performance Report ===\n")
+	fmt.Println()
+	fmt.Println("=== Azath Performance Report ===")
+	fmt.Println()
 
 	// Print metrics
 	metrics := p.GetMetrics()
@@ -548,7 +546,9 @@ func (p *Profiler) PrintReport() {
 		}
 	}
 
-	fmt.Println("\n=== End Report ===\n")
+	fmt.Println()
+	fmt.Println("=== End Report ===")
+	fmt.Println()
 }
 
 // ProfileAndRun runs a function with CPU and memory profiling

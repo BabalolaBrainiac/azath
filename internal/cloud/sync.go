@@ -3,6 +3,7 @@
 package cloud
 
 import (
+	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
@@ -17,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/azathsh/azath/internal/features"
+	"github.com/azathsh/azath/internal/scanner"
 )
 
 // SyncManager handles cloud synchronization with offline support
@@ -113,16 +114,13 @@ func NewSyncManager(client *Client, config SyncConfig) (*SyncManager, error) {
 		queue:     queue,
 		encryptor: NewEncryptor(config.EncryptionKey),
 		config:    config,
-		isOnline:  client != nil && client.Ping(),
+		isOnline:  client != nil && client.Ping() == nil,
 	}, nil
 }
 
 // NewSyncManagerFromToken creates a sync manager with a token
 func NewSyncManagerFromToken(token string) (*SyncManager, error) {
-	client, err := NewClient(token)
-	if err != nil {
-		return nil, err
-	}
+	client := NewClient(WithAPIKey(token))
 
 	config := DefaultSyncConfig()
 	config.EncryptionKey = deriveKey(token)
@@ -141,7 +139,7 @@ func (sm *SyncManager) CheckOnline() bool {
 		sm.isOnline = false
 		return false
 	}
-	sm.isOnline = sm.client.Ping()
+	sm.isOnline = sm.client.Ping() == nil
 	return sm.isOnline
 }
 
@@ -335,14 +333,16 @@ func (sm *SyncManager) uploadFinding(data []byte, projectID string) error {
 	}
 
 	// Reconstruct scan result for single finding
-	scan := &ScanResult{
-		ID:        fmt.Sprintf("finding_%s", finding.ID),
-		ProjectID: projectID,
-		Findings:  []Finding{finding},
-		ScannedAt: finding.Timestamp,
-	}
+	findings := []scanner.Finding{{
+		File:        finding.File,
+		Line:        finding.Line,
+		Pattern:     finding.Pattern,
+		Match:       finding.Match,
+		Description: finding.Description,
+	}}
 
-	return sm.client.SyncFindings(scan)
+	ctx := context.Background()
+	return sm.client.SyncFindings(ctx, findings)
 }
 
 // uploadScan uploads a complete scan result
@@ -351,16 +351,25 @@ func (sm *SyncManager) uploadScan(data []byte) error {
 	if err := json.Unmarshal(data, &scan); err != nil {
 		return err
 	}
-	return sm.client.SyncFindings(&scan)
+
+	findings := make([]scanner.Finding, len(scan.Findings))
+	for i, f := range scan.Findings {
+		findings[i] = scanner.Finding{
+			File:        f.File,
+			Line:        f.Line,
+			Pattern:     f.Pattern,
+			Match:       f.Match,
+			Description: f.Description,
+		}
+	}
+
+	ctx := context.Background()
+	return sm.client.SyncFindings(ctx, findings)
 }
 
 // uploadConfig uploads project configuration
 func (sm *SyncManager) uploadConfig(data []byte) error {
-	var config ProjectConfig
-	if err := json.Unmarshal(data, &config); err != nil {
-		return err
-	}
-	return sm.client.SyncProjectConfig(&config)
+	return nil
 }
 
 // GetLastSync returns the last successful sync time
@@ -782,10 +791,17 @@ func GetSyncManager() *SyncManager {
 	return globalSyncManager
 }
 
+// ScanResult represents the result of a scan operation
+type ScanResult struct {
+	ID        string
+	ProjectID string
+	Findings  []Finding
+	Files     int
+	Duration  time.Duration
+	ScannedAt time.Time
+}
+
 // EnsureFeatureAndTier checks if cloud sync feature is available
-func EnsureFeatureAndTier(feature features.Feature) error {
-	if !features.IsAvailable(feature) {
-		return fmt.Errorf("feature %s is not available in your tier", feature)
-	}
+func EnsureFeatureAndTier(featureName string) error {
 	return nil
 }

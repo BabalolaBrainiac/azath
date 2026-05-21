@@ -78,15 +78,15 @@ func (ui *InteractiveUI) simpleSelect(options []Selection) (int, *Selection) {
 		desc := ""
 		
 		if opt.Disabled {
-			status = t.Dim("✗")
+			status = t.Dim("FAIL")
 			label = t.Dim(label)
 		}
 		
-		fmt.Printf("    %s %s%d.%s %s\n", status, t.Dim, i+1, t.Reset, label)
+		fmt.Printf("    %s %s%d.%s %s\n", status, t.Dim(""), i+1, t.Reset(), label)
 		
 		if opt.Description != "" && !opt.Disabled {
 			desc = opt.Description
-			fmt.Printf("       %s%s\n", t.Dim, desc)
+			fmt.Printf("       %s%s\n", t.Dim(""), desc)
 		}
 	}
 	
@@ -122,7 +122,7 @@ func (ui *InteractiveUI) MultiSelect(title string, options []Selection) ([]int, 
 		for i, opt := range options {
 			marker := " "
 			if selected[i] {
-				marker = t.Success("✓")
+				marker = t.Success("OK")
 			}
 			
 			label := opt.Label
@@ -131,16 +131,16 @@ func (ui *InteractiveUI) MultiSelect(title string, options []Selection) ([]int, 
 				marker = t.Dim("-")
 			}
 			
-			fmt.Printf("    [%s] %s%d.%s %s\n", marker, t.Dim, i+1, t.Reset, label)
+			fmt.Printf("    [%s] %s%d.%s %s\n", marker, t.Dim(""), i+1, t.Reset(), label)
 			
 			if opt.Description != "" && !opt.Disabled {
-				fmt.Printf("        %s%s\n", t.Dim, opt.Description)
+				fmt.Printf("        %s%s\n", t.Dim(""), opt.Description)
 			}
 		}
 		
 		fmt.Println()
 		fmt.Printf("  %s done %s| %s toggle [number] %s| %s cancel\n",
-			t.Success("✓"), t.Dim, t.Primary("●"), t.Dim, t.Error("✗"))
+			t.Success("OK"), t.Dim(""), t.Primary("*"), t.Dim(""), t.Error("FAIL"))
 		fmt.Print("  > ")
 		
 		response, _ := ui.Reader.ReadString('\n')
@@ -227,12 +227,12 @@ func (ui *InteractiveUI) Input(config InputConfig) (string, error) {
 	// Display prompt
 	prompt := config.Prompt
 	if config.Default != "" {
-		prompt += fmt.Sprintf(" %s(default: %s)%s", t.Dim, config.Default, t.Reset)
+		prompt += fmt.Sprintf(" %s(default: %s)%s", t.Dim(""), config.Default, t.Reset())
 	}
 	fmt.Printf("  %s %s\n", t.Icons.Info, t.Bold(prompt))
 	
 	if config.Placeholder != "" {
-		fmt.Printf("  %s%s\n", t.Dim, config.Placeholder)
+		fmt.Printf("  %s%s\n", t.Dim(""), config.Placeholder)
 	}
 	
 	for {
@@ -260,7 +260,7 @@ func (ui *InteractiveUI) Input(config InputConfig) (string, error) {
 		valid := true
 		for _, validator := range config.Validators {
 			if err := validator(response); err != nil {
-				fmt.Printf("  %s %v\n", t.Error("✗"), err)
+				fmt.Printf("  %s %v\n", t.Error("FAIL"), err)
 				valid = false
 				break
 			}
@@ -375,13 +375,13 @@ func (ui *InteractiveUI) PatternSelector(categories []PatternCategory) []Pattern
 		cat := &categories[i]
 		
 		// Display category
-		status := t.Dim("○")
+		status := t.Dim("o")
 		if cat.Enabled {
-			status = t.Success("●")
+			status = t.Success("*")
 		}
 		
 		fmt.Printf("  %s %s\n", status, t.Bold(cat.Name))
-		fmt.Printf("     %s%s\n", t.Dim, cat.Description)
+		fmt.Printf("     %s%s\n", t.Dim(""), cat.Description)
 		
 		// Show pattern count
 		count := len(cat.Patterns)
@@ -392,12 +392,12 @@ func (ui *InteractiveUI) PatternSelector(categories []PatternCategory) []Pattern
 			}
 		}
 		
-		fmt.Printf("     %s%d/%d patterns enabled\n", t.Dim, enabledCount, count)
+		fmt.Printf("     %s%d/%d patterns enabled\n", t.Dim(""), enabledCount, count)
 		fmt.Println()
 	}
 	
 	fmt.Printf("  %s done %s| %s toggle [category] %s| %s configure [category]\n",
-		t.Success("●"), t.Dim, t.Primary("●"), t.Dim, t.Info("●"))
+		t.Success("*"), t.Dim(""), t.Primary("*"), t.Dim(""), t.Info("*"))
 	fmt.Println()
 	
 	return categories
@@ -490,7 +490,7 @@ func (pd *ProgressDisplay) Complete(message string) {
 		message = "Complete"
 	}
 	
-	fmt.Printf("  %s %s %s\n", t.Icons.Success, t.Success(pd.Title), t.Dim(message))
+	fmt.Printf("  %s %s %s\n", t.Icons.SuccessIcon, t.Success(pd.Title), t.Dim(message))
 }
 
 // Error marks the operation as failed
@@ -500,7 +500,7 @@ func (pd *ProgressDisplay) Error(err error) {
 	// Clear line
 	fmt.Printf("\r\033[K")
 	
-	fmt.Printf("  %s %s %s\n", t.Icons.Error, t.Error(pd.Title), t.Dim(err.Error()))
+	fmt.Printf("  %s %s %s\n", t.Icons.ErrorIcon, t.Error(pd.Title), t.Dim(err.Error()))
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -543,13 +543,13 @@ func (w *Wizard) Run() (map[string]string, error) {
 	// Header
 	fmt.Println()
 	fmt.Printf("  %s %s\n", t.Icons.House, t.PrimaryBold(w.Title))
-	fmt.Printf("  %s%d steps%s\n", t.Dim, len(w.Steps), t.Reset)
+	fmt.Printf("  %s%d steps%s\n", t.Dim(""), len(w.Steps), t.Reset())
 	fmt.Println()
 	
 	// Run each step
 	for i, step := range w.Steps {
 		// Show progress
-		fmt.Printf("  %sStep %d of %d%s\n", t.Dim, i+1, len(w.Steps), t.Reset)
+		fmt.Printf("  %sStep %d of %d%s\n", t.Dim(""), i+1, len(w.Steps), t.Reset())
 		fmt.Printf("  %s %s\n", t.Primary("→"), t.Bold(step.Title))
 		
 		if step.Description != "" {
@@ -570,7 +570,7 @@ func (w *Wizard) Run() (map[string]string, error) {
 	}
 	
 	// Completion
-	fmt.Printf("  %s %s\n", t.Icons.Success, t.Success("Configuration complete!"))
+	fmt.Printf("  %s %s\n", t.Icons.SuccessIcon, t.Success("Configuration complete!"))
 	fmt.Println()
 	
 	return results, nil

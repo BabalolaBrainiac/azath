@@ -2,36 +2,36 @@
 
 Complete sales framework for scaling Azath to $267k ARR and beyond.
 
-## 📁 Framework Structure
+## Framework Structure
 
 ```
 sales/
-├── README.md                          # This file
-├── pricing-strategy.md                # Complete pricing framework
-├── ideal-customer-profile.md          # ICP definition & targeting
-├── competitive-analysis.md            # Competitive positioning
-├── sales-playbook.md                  # End-to-end sales process
-├── demo-script.md                     # Enterprise demo guide
-├── security-questionnaire.md          # Security & compliance responses
-├── partnerships.md                    # Partnership strategy
-├── metrics.md                         # Sales KPIs & targets
-│
-├── collateral/                        # Sales materials
-│   ├── one-pager.md                   # Single-page overview
-│   ├── pitch-deck.md                  # Investor/prospect presentation
-│   ├── roi-calculator.md              # ROI spreadsheet formulas
-│   └── case-study-template.md         # Customer case study format
-│
-└── email-sequences/                   # Outreach sequences
-    ├── cold-outbound.md               # 5-touch cold sequence
-    ├── inbound-follow-up.md           # 3-touch inbound sequence
-    ├── trial-nurture.md               # 7-touch trial sequence
-    └── closed-lost-re-engagement.md   # 3-touch win-back sequence
+ README.md # This file
+ pricing-strategy.md # Complete pricing framework
+ ideal-customer-profile.md # ICP definition & targeting
+ competitive-analysis.md # Competitive positioning
+ sales-playbook.md # End-to-end sales process
+ demo-script.md # Enterprise demo guide
+ security-questionnaire.md # Security & compliance responses
+ partnerships.md # Partnership strategy
+ metrics.md # Sales KPIs & targets
+
+ collateral/ # Sales materials
+ one-pager.md # Single-page overview
+ pitch-deck.md # Investor/prospect presentation
+ roi-calculator.md # ROI spreadsheet formulas
+ case-study-template.md # Customer case study format
+
+ email-sequences/ # Outreach sequences
+ cold-outbound.md # 5-touch cold sequence
+ inbound-follow-up.md # 3-touch inbound sequence
+ trial-nurture.md # 7-touch trial sequence
+ closed-lost-re-engagement.md # 3-touch win-back sequence
 ```
 
 ---
 
-## 🎯 Quick Start
+## Quick Start
 
 ### For Sales Reps
 
@@ -49,7 +49,7 @@ sales/
 
 ---
 
-## 📊 Revenue Model
+## Revenue Model
 
 ### Current State (Conservative)
 
@@ -85,18 +85,18 @@ sales/
 
 ---
 
-## 🎬 Sales Process at a Glance
+## Sales Process at a Glance
 
 ```
-┌─────────────┐   ┌─────────────┐   ┌─────────────┐   ┌─────────────┐   ┌─────────────┐
-│   PROSPECT  │ → │   CONNECT   │ → │   DISCOVER  │ → │    DEMO     │ → │    CLOSE    │
-│             │   │             │   │             │   │             │   │             │
-│  Lead Gen   │   │  Outreach   │   │   Qualify   │   │   Prove     │   │   Convert   │
-│  Sourcing   │   │  Response   │   │   Value     │   │   Value     │   │   & Expand  │
-└─────────────┘   └─────────────┘   └─────────────┘   └─────────────┘   └─────────────┘
-      │                 │                 │                 │                 │
-  50 leads         20 meetings        15 qualified       10 demos         3-4 deals
-  sourced          booked             opportunities      delivered        closed
+ 
+ PROSPECT → CONNECT → DISCOVER → DEMO → CLOSE 
+ 
+ Lead Gen Outreach Qualify Prove Convert 
+ Sourcing Response Value Value & Expand 
+ 
+ 
+ 50 leads 20 meetings 15 qualified 10 demos 3-4 deals
+ sourced booked opportunities delivered closed
 ```
 
 **Conversion Targets:**
@@ -106,7 +106,7 @@ sales/
 
 ---
 
-## 🏆 Value Proposition
+## Value Proposition
 
 ### Primary
 
@@ -121,7 +121,7 @@ sales/
 
 ---
 
-## 👤 Ideal Customer Profile
+## Ideal Customer Profile
 
 ### Primary ICP
 
@@ -141,7 +141,7 @@ sales/
 
 ---
 
-## 🥊 Competitive Positioning
+## Competitive Positioning
 
 | Vendor | Strength | Our Advantage |
 |--------|----------|---------------|
@@ -154,7 +154,7 @@ sales/
 
 ---
 
-## 📈 Key Metrics
+## Key Metrics
 
 ### Sales Metrics
 
@@ -176,7 +176,7 @@ sales/
 
 ---
 
-## 📅 Implementation Roadmap
+## Implementation Roadmap
 
 ### Month 1: Foundation
 
@@ -208,7 +208,7 @@ sales/
 
 ---
 
-## 📞 Contact
+## Contact
 
 **Sales Inquiries:** sales@azath.sh
 
@@ -218,7 +218,7 @@ sales/
 
 ---
 
-## 📚 Additional Resources
+## Additional Resources
 
 - [Main Website](https://azath.sh)
 - [Documentation](https://docs.azath.sh)
@@ -227,6 +227,6 @@ sales/
 
 ---
 
-*Framework Version: 1.0*  
-*Last Updated: 2024-01-15*  
+*Framework Version: 1.0* 
+*Last Updated: 2024-01-15* 
 *Owner: VP Sales*

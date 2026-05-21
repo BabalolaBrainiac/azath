@@ -84,6 +84,8 @@ ignore:
   - "**/testdata/**"
   - "**/fixtures/**"
   - "**/mocks/**"
+  - "**/.azath.yml"
+  - "**.azath.yml"
 
 # Custom patterns for your organization
 custom_patterns:

@@ -423,12 +423,12 @@ func PrintUpgradePrompt(feature tier.Feature) {
 
 	fmt.Println()
 	fmt.Println("╭─────────────────────────────────────────────────────────────╮")
-	fmt.Println("│  ✨ PRO FEATURE                                              │")
+	fmt.Println("│  * PRO FEATURE                                               │")
 	fmt.Printf("│  %s%-56s%s  │\n", "\033[1m", meta.Name, "\033[0m")
 	fmt.Println("├─────────────────────────────────────────────────────────────┤")
 	fmt.Printf("│  %s%-58s%s  │\n", "", meta.Description, "")
 	fmt.Println("│                                                             │")
-	fmt.Printf("│  🚀 %s%-54s%s  │\n", "\033[33m", cta, "\033[0m")
+	fmt.Printf("│  -> %s%-54s%s  │\n", "\033[33m", cta, "\033[0m")
 	fmt.Println("│                                                             │")
 	fmt.Printf("│  Upgrade at: %s%-43s%s  │\n", "\033[36m", "https://azath.sh/upgrade", "\033[0m")
 	fmt.Println("╰─────────────────────────────────────────────────────────────╯")
@@ -447,24 +447,24 @@ func PrintFeaturePreview() {
 
 	fmt.Println()
 	fmt.Println("╭─────────────────────────────────────────────────────────────╮")
-	fmt.Printf("│  %s✨ PRO Feature Preview%s                                      │\n", Bold+Blue, Reset)
+	fmt.Printf("│  %s* PRO Feature Preview%s                                       │\n", Bold+Blue, Reset)
 	fmt.Println("╰─────────────────────────────────────────────────────────────╯")
 	fmt.Println()
 
 	if !tier.Global().HasFeature(tier.FeatureAIEnhancedDetection) {
-		fmt.Printf("  %s🧠 AI-Powered Detection%s\n", Purple, Reset)
+		fmt.Printf("  %sAI-Powered Detection%s\n", Purple, Reset)
 		fmt.Printf("     %s80%% fewer false positives with ML validation%s\n", Dim, Reset)
 		fmt.Println()
 	}
 
 	if !tier.Global().HasFeature(tier.FeatureDocumentScanning) {
-		fmt.Printf("  %s📄 Document Scanning%s\n", Purple, Reset)
+		fmt.Printf("  %sDocument Scanning%s\n", Purple, Reset)
 		fmt.Printf("     %sScan PDFs and Office documents for secrets%s\n", Dim, Reset)
 		fmt.Println()
 	}
 
 	if !tier.Global().HasFeature(tier.FeatureCustomPatterns) {
-		fmt.Printf("  %s🎨 Custom Patterns%s\n", Purple, Reset)
+		fmt.Printf("  %sCustom Patterns%s\n", Purple, Reset)
 		fmt.Printf("     %sCreate organization-specific detection rules%s\n", Dim, Reset)
 		fmt.Println()
 	}

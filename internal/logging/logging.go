@@ -184,8 +184,8 @@ func Duration(key string, value time.Duration) Field {
 	return Field{Key: key, Value: value}
 }
 
-// Error creates an error field
-func Error(err error) Field {
+// ErrorField creates an error field
+func ErrorField(err error) Field {
 	return Field{Key: "error", Value: err}
 }
 

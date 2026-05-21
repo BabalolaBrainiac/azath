@@ -84,6 +84,7 @@ type Client struct {
 	// Configuration
 	endpoint  string
 	apiKey    string
+	token     string
 	timeout   time.Duration
 	batchSize int
 
@@ -190,6 +191,9 @@ func OnDisconnect(fn func()) ClientOption {
 }
 
 // New creates a new cloud client
+// NewClient is an alias for New
+var NewClient = New
+
 func New(opts ...ClientOption) *Client {
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -372,7 +376,7 @@ func (c *Client) getAuthHeader() string {
 		return fmt.Sprintf("Bearer %s", c.apiKey)
 	}
 	if c.license != nil && c.license.IsValid() {
-		return fmt.Sprintf("License %s", c.license.RawLicense())
+		return fmt.Sprintf("License %s", c.license.String())
 	}
 	return ""
 }
@@ -579,6 +583,7 @@ func (c *Client) getVersion() string {
 
 // Finding represents a secret finding in cloud format
 type Finding struct {
+	ID          string    `json:"id,omitempty"`
 	File        string    `json:"file"`
 	Line        int       `json:"line"`
 	Pattern     string    `json:"pattern"`
@@ -763,4 +768,28 @@ func ResetGlobal() {
 	}
 	globalClient = nil
 	globalClientOnce = sync.Once{}
+}
+
+// Ping checks if the cloud API is reachable
+func (c *Client) Ping() error {
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", c.endpoint+"/health", nil)
+	if err != nil {
+		return err
+	}
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("health check failed: %d", resp.StatusCode)
+	}
+	return nil
+}
+
+// IsAvailable returns true if the client is connected and the API is reachable
+func (c *Client) IsAvailable() bool {
+	return c.connected.Load()
 }

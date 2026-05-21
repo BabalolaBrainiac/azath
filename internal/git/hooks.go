@@ -40,7 +40,7 @@ exit $?
 		// Read existing hook
 		existing, err := os.ReadFile(preCommitPath)
 		if err == nil && strings.Contains(string(existing), "azath") {
-			fmt.Println("✅ Azath hooks already installed")
+			fmt.Println("[OK] Azath hooks already installed")
 			return nil
 		}
 
@@ -49,7 +49,7 @@ exit $?
 		if err := os.Rename(preCommitPath, backupPath); err != nil {
 			return fmt.Errorf("failed to backup existing hook: %w", err)
 		}
-		fmt.Printf("📦 Backed up existing pre-commit hook to %s\n", backupPath)
+		fmt.Printf("Backed up existing pre-commit hook to %s\n", backupPath)
 	}
 
 	// Write new hook
@@ -58,7 +58,7 @@ exit $?
 	}
 
 	fmt.Println()
-	fmt.Println("🏰 \033[1;32mAzath initialized successfully!\033[0m")
+	fmt.Println("\033[1;32mAzath initialized successfully!\033[0m")
 	fmt.Println()
 	fmt.Println("   Pre-commit hook installed at:")
 	fmt.Printf("   \033[90m%s\033[0m\n", preCommitPath)
